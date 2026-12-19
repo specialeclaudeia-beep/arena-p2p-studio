@@ -1,0 +1,13 @@
+# Intégration
+
+Charger `engine/index.js` comme module ES : il installe `window.ArenaEngine.v1` sans modifier `window.GamePlugin`. `v1.create(container, net, options)` crée une session indépendante ; `await session.start(rules)` initialise puis démarre ; `session.destroy()` est synchrone et peut être répété. Une session ne se redémarre pas.
+
+Pour le studio historique, importer `createGamePlugin` depuis `engine/adapters/game-plugin.js` et affecter explicitement son résultat à `window.GamePlugin` avec les métadonnées historiques et une fabrique de règles. L'adaptateur ne modifie pas le réseau. L'intégration dans le studio et le packaging monofichier restent à réaliser : le dépôt source contient le texte du contrat historique, pas une application hôte exécutable.
+
+Le temps de simulation est en secondes, à 60 Hz par défaut ou 30 Hz avec `{hz: 30}`. Au plus quatre pas sont exécutés par image ; les pas entiers excédentaires sont abandonnés. Le rendu est appelé même sur l'invité, avec le temps réel écoulé en secondes ; aucun transport ni synchronisation d'état n'est fourni. Solo sans objet `net` ou `isSolo === true`, et hôte `isHost === true`, sont autoritaires. Toute autre valeur de `net` est traitée comme invité.
+
+`options.modules` est un tableau de fabriques retournant des instances neuves. Les dépendances sont triées avant tout init ; doublons, cycles et dépendances absentes sont rejetés. Nettoyage en ordre inverse. Les règles et modules accèdent à un `AbortSignal` : les opérations asynchrones doivent l'observer, ne pas publier de résultats après annulation, et nettoyer elles-mêmes les ressources acquises tardivement. `destroy` des modules doit être synchrone et idempotent : il est appelé immédiatement à la destruction, puis une seconde fois si un `init` en cours se termine ultérieurement. Les règles n'ont pas de hook destroy : elles doivent attacher leurs nettoyages au signal, y compris pendant `setup` et `mount`. Un chargement non coopératif ne peut pas être physiquement annulé par le moteur.
+
+`sim.world.createEntity()` est provisoire : identifiants sûrs croissants propres au monde et transformations initiales à trois composantes. Aucune API de suppression, de recherche, de sérialisation ou de synchronisation d'entités n'est promise. Pas de validation des modifications ultérieures des vecteurs.
+
+Une horloge injectable expose `now()`, `request(callback)` et `cancel(handle)`, temps en millisecondes, même origine pour `now` et callback, callbacks asynchrones. Sans horloge, le navigateur doit fournir RAF et performance. En test Node, fournir une horloge. `options.onError` reçoit les erreurs de boucle ; les erreurs de démarrage rejettent la promesse. Les hooks de simulation et rendu sont synchrones.
