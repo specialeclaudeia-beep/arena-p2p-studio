@@ -1,0 +1,248 @@
+KIT IA — CRÉER UN JEU POUR ARENA P2P STUDIO
+Tu écris un jeu qui sera collé dans Arena P2P Studio, une page web qui héberge des parties multijoueurs en pair-à-pair. Le studio gère déjà tout le réseau : salon, code à 4 lettres, connexions entre l'hôte et ses invités, classement, bouton « Retour au salon ». Toi, tu écris uniquement la logique du jeu.
+1. Ce que tu dois rendre
+Un seul fichier JavaScript (pas de HTML, pas de balises de page, pas de bibliothèque externe).
+Ce fichier définit un objet unique : window.GamePlugin = { ... }.
+Tout le texte visible est en français.
+Le jeu doit fonctionner de 1 à N joueurs (N = joueursMax que tu déclares), sur mobile en portrait comme sur ordinateur, au doigt comme au clavier.
+2. Le contrat exact
+window.GamePlugin = {
+  nom: "Nom du jeu",
+  description: "Une phrase de présentation (240 caractères maximum).",
+  joueursMin: 1,              // 2 si le jeu exige au moins un adversaire
+  joueursMax: 8,              // 1 à 16
+  bandePassanteKbps: 48,      // débit montant, en kilobits/s, consommé par invité (4 à 2000)
+  init(conteneur, net) { /* démarre le jeu et son rendu */ },
+  destroy() { /* arrête tout et nettoie */ }
+};
+init(conteneur, net) est appelé sur chaque appareil quand l'hôte lance la partie. conteneur est un élément HTML vide qui occupe tout l'écran.
+destroy() est appelé quand on quitte la partie ou qu'elle se termine. Il doit être propre : annuler requestAnimationFrame, clearInterval, clearTimeout, retirer les écouteurs window / document / canvas et vider tes éléments. init peut ensuite être rappelé pour une nouvelle manche : repars d'un état neuf à chaque init.
+Ne touche jamais au reste de la page : tout ton DOM doit être créé dans conteneur.
+3. L'API réseau net (le seul accès au réseau)
+Membre
+Rôle
+net.isHost
+true sur l'appareil qui héberge la partie, false chez les invités.
+net.isSolo
+true si l'hôte joue sans invité.
+net.isConnected
+true si au moins un invité est connecté (ou si le lien avec l'hôte est ouvert).
+net.playerId
+0 pour l'hôte, 1, 2… pour les invités. Sert à choisir couleur, équipe, place.
+net.playerCount
+Nombre de joueurs actuellement dans la partie.
+net.players
+Tableau [{ id, hote }] des joueurs.
+net.settings
+{ maxPlayers } : la limite du salon choisie par l'hôte.
+net.send(type, data)
+Étoile : hôte → tous les invités ; invité → hôte uniquement. type est une chaîne, data doit être sérialisable en JSON.
+net.onReceive((type, data, de) => {})
+Reçoit les messages. de = net.playerId de l'expéditeur (0 = hôte). Un seul écouteur : appelle-le dans init.
+net.onRoster((joueurs) => {})
+Prévient quand un joueur quitte ou arrive (surtout utile côté hôte).
+net.endGame(resultats)
+Hôte uniquement. Termine la partie pour tout le monde et affiche le classement.
+net.returnToLobby()
+Quitte la partie pour tout le monde et revient au salon, sans fermer le salon.
+Précisions importantes :
+L'hôte ne reçoit jamais ses propres messages. Les invités ne se parlent jamais entre eux : tout passe par l'hôte.
+net.send ne transporte que du JSON : nombres, chaînes, booléens, tableaux, objets simples, null. Pas de fonctions, pas de Map, pas de nœuds DOM, pas de undefined, pas de références circulaires.
+net.endGame n'a de sens que sur l'hôte. Un invité qui l'appelle quitte simplement la partie.
+4. Règles d'or (à respecter absolument)
+L'hôte est l'arbitre. Lui seul simule la partie : positions, dégâts, scores, fin de partie. Les invités envoient leurs entrées (INPUT) et affichent l'état reçu (STATE). L'hôte diffuse l'état (STATE) à tout le monde.
+Valide les entrées des invités : type attendu, joueur connu (de), valeurs finies et bornées, cadence raisonnable. Un invité ne doit jamais pouvoir imposer un score ou une position.
+N'écris jamais net.send en boucle rapide. Envoie l'état à 10–20 Hz maximum (toutes les 50 à 100 ms). Dessine à 60 i/s avec requestAnimationFrame, mais ne diffuse pas à 60 Hz.
+Sois économe. bandePassanteKbps doit refléter honnêtement ce que tu envoies à chaque invité : 128 kb/s ≈ 16 ko/s ≈ 800 octets toutes les 50 ms. Utilise des clés courtes (x, y, s, i) et n'envoie que le nécessaire. Annonce une valeur plus élevée plutôt que de sous-estimer.
+N'utilise pas de réseau toi-même : pas de fetch, pas de WebSocket, pas de PeerJS, pas de chargement de script. Le studio fournit tout.
+Interface : canvas occupant au plus l'écran, adapté au mobile. Calcule les coordonnées des pointeurs avec canvas.getBoundingClientRect() et une arène logique fixe (ex. 600 × 600). Utilise les événements pointerdown / pointermove / pointerup, et le clavier sur ordinateur.
+Réserve le coin supérieur droit : environ 56 px de haut sur toute la largeur sont réservés au bouton « Retour au salon ». Ne place rien d'important dessous.
+Pas de alert, confirm, prompt, pas de navigation, pas de modification du titre de la page. Affiche tes messages à l'intérieur du canvas ou de conteneur.
+Gère le solo : net.isSolo et playerCount === 1 sont normaux. Ajoute des robots ou une cible mobile pour que le jeu reste amusant seul.
+Gère les départs : si net.onRoster signale moins de joueurs, retire-les proprement de ta simulation. La partie continue avec ceux qui restent.
+Messages d'état tolérants : ignore les messages inconnus ou mal formés sans planter (if (!data) return;).
+destroy() irréprochable : aucun minuteur ni écouteur ne doit survivre. Sinon le jeu continue de tourner au-dessus du salon.
+5. Exemple complet et testable
+Le jeu ci-dessous respecte le contrat. Inspire-toi de sa structure (une IIFE, un état local à init, une fonction stop appelée par destroy).
+(function () {
+  'use strict';
+  var stop = null;
+
+  window.GamePlugin = {
+    nom: "Attrape-l'étoile",
+    description: "Touchez l'étoile avant vos adversaires. 45 secondes, jusqu'à 12 joueurs.",
+    joueursMin: 1, joueursMax: 12, bandePassanteKbps: 32,
+
+    init(zone, net) {
+      var L = 600, DUREE = 45, arret = false;
+      var COULEURS = ['#4a95ff', '#ff4d6d', '#22d39b', '#fbbf24', '#ab93ff', '#22d3ee'];
+      var canvas = document.createElement('canvas');
+      canvas.width = L; canvas.height = L;
+      canvas.style.cssText = 'display:block;width:min(92vw,calc(100dvh - 88px));aspect-ratio:1;touch-action:none;border-radius:16px;background:#0c1730;box-shadow:0 0 0 2px #35496c';
+      zone.appendChild(canvas);
+      var ctx = canvas.getContext('2d');
+
+      var etat = null, frame = 0, boucle = 0, tick = 0, restant = DUREE * 20, fini = false;
+      var cible = { x: 300, y: 300 }, prochaine = 30;
+      var scores = {}, dernier = {};
+
+      function nom(id) { return id === 0 ? 'Hôte' : 'Invité ' + id; }
+
+      function nouvelleCible() {
+        cible = { x: 70 + Math.random() * (L - 140), y: 70 + Math.random() * (L - 140) };
+        prochaine = tick + 30;                         // change de place toutes les 1,5 s
+      }
+
+      function publier() {                             // hôte → tous les invités
+        var c = {};
+        for (var id in scores) c[id] = scores[id];
+        etat = { t: restant, c: { x: Math.round(cible.x), y: Math.round(cible.y) }, s: c };
+        net.send('STATE', etat);
+      }
+
+      if (net.isHost) {
+        net.players.forEach(function (j) { scores[j.id] = 0; });
+        net.onRoster(function (joueurs) {              // un invité est parti
+          var gardes = {};
+          joueurs.forEach(function (j) { gardes[j.id] = scores[j.id] || 0; });
+          scores = gardes;
+        });
+        nouvelleCible(); publier();
+      }
+
+      function clic(joueur, x, y) {                    // l'hôte seul arbitre
+        if (!net.isHost || fini || !scores.hasOwnProperty(joueur)) return;
+        if (!(x >= 0 && x <= L && y >= 0 && y <= L)) return;        // position plausible
+        if (tick - (dernier[joueur] || -99) < 22) return;             // 1,1 s entre deux réussites
+        if (Math.hypot(x - cible.x, y - cible.y) > 62) return;        // rayon de la cible
+        scores[joueur]++; dernier[joueur] = tick;
+        nouvelleCible(); publier();
+      }
+
+      function evenement(e) {
+        if (arret) return;
+        e.preventDefault();
+        var r = canvas.getBoundingClientRect();
+        var x = (e.clientX - r.left) * L / r.width, y = (e.clientY - r.top) * L / r.height;
+        if (net.isHost) clic(0, x, y);
+        else if (net.isConnected) net.send('INPUT', { x: Math.round(x), y: Math.round(y) });
+      }
+      canvas.addEventListener('pointerdown', evenement);
+
+      net.onReceive(function (type, d, de) {
+        if (!net.isHost) {
+          if (type === 'STATE' && d && d.c) etat = d;
+        } else if (type === 'INPUT' && d && Number.isFinite(d.x) && Number.isFinite(d.y)) {
+          clic(de, d.x, d.y);
+        }
+      });
+
+      function simuler() {                             // 20 Hz
+        if (arret || !net.isHost || fini) return;
+        tick++; restant--;
+        if (tick >= prochaine) nouvelleCible();
+        if (restant > 0 && restant % 2 === 0) publier();             // état diffusé à 10 Hz
+        if (restant <= 0) {
+          fini = true;
+          var rangs = Object.keys(scores).map(function (id) { return { id: +id, s: scores[id] }; })
+            .sort(function (a, b) { return b.s - a.s || a.id - b.id; });
+          var res = {};
+          rangs.forEach(function (r, i) {
+            res[(i + 1) + (i === 0 ? 'er' : 'e') + ' — ' + nom(r.id)] = r.s + (r.s > 1 ? ' points' : ' point');
+          });
+          net.endGame(res);
+        }
+      }
+
+      function dessiner(now) {
+        if (arret) return;
+        frame = requestAnimationFrame(dessiner);
+        ctx.clearRect(0, 0, L, L);
+        ctx.fillStyle = '#0c1730'; ctx.fillRect(0, 0, L, L);
+        ctx.strokeStyle = '#ffffff12';
+        for (var g = 0; g <= L; g += 50) {
+          ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, L); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(L, g); ctx.stroke();
+        }
+        if (!etat) {
+          ctx.fillStyle = '#a9c1e2'; ctx.font = '600 20px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('En attente de l’hôte…', L / 2, L / 2);
+          return;
+        }
+        ctx.textAlign = 'center'; ctx.fillStyle = '#f2f7ff'; ctx.font = '800 26px system-ui,sans-serif';
+        ctx.fillText(Math.max(0, Math.ceil(etat.t / 20)) + ' s', L / 2, 44);
+        ctx.fillStyle = '#8ea6c8'; ctx.font = '600 14px system-ui,sans-serif';
+        ctx.fillText('Attrape-l’étoile', L / 2, 68);
+
+        var pulsation = 1 + Math.sin(now / 170) * 0.08;              // l'étoile-cible
+        ctx.save(); ctx.translate(etat.c.x, etat.c.y); ctx.scale(pulsation, pulsation);
+        ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 34; ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        for (var i = 0; i < 10; i++) {
+          var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 20 : 44;
+          if (i) ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.restore();
+
+        var liste = Object.keys(etat.s).map(function (id) { return { id: +id, s: etat.s[id] }; })
+          .sort(function (a, b) { return b.s - a.s || a.id - b.id; });
+        ctx.textAlign = 'left'; ctx.font = '600 15px system-ui,sans-serif';
+        liste.forEach(function (j, i) {
+          ctx.fillStyle = COULEURS[j.id % COULEURS.length];
+          ctx.fillRect(14, 112 + i * 26, 11, 11);
+          ctx.fillStyle = '#dbe8fb';
+          ctx.fillText(nom(j.id) + '  ·  ' + j.s + ' pt' + (j.s > 1 ? 's' : ''), 34, 123 + i * 26);
+        });
+        if (net.isHost) {
+          ctx.textAlign = 'right'; ctx.fillStyle = '#7288a9'; ctx.font = '600 12px system-ui,sans-serif';
+          ctx.fillText('Vous hébergez', L - 14, L - 14);
+        }
+      }
+
+      function taille() {
+        var cote = Math.max(180, Math.min(window.innerWidth - 20, window.innerHeight - 88));
+        canvas.style.width = cote + 'px'; canvas.style.height = cote + 'px';
+      }
+      window.addEventListener('resize', taille); taille();
+
+      boucle = setInterval(simuler, 50);
+      frame = requestAnimationFrame(dessiner);
+
+      stop = function () {
+        arret = true;
+        cancelAnimationFrame(frame); clearInterval(boucle);
+        window.removeEventListener('resize', taille);
+        canvas.remove();
+        try { net.onReceive(null); net.onRoster(null); } catch (e) { /* ignore */ }
+      };
+    },
+
+    destroy() { if (stop) stop(); stop = null; }
+  };
+})();
+6. Liste de contrôle avant de rendre ton jeu
+[ ]
+Un seul bloc de code JavaScript, sans HTML autour.
+[ ]
+window.GamePlugin contient nom, description, joueursMin, joueursMax, bandePassanteKbps, init, destroy.
+[ ]
+L'hôte simule et diffuse (STATE) ; les invités envoient leurs entrées (INPUT) et valident tout côté hôte.
+[ ]
+Aucun message de jeu envoyé à plus de 20 Hz ; données JSON uniquement ; clés courtes.
+[ ]
+Le jeu fonctionne à 1 joueur (solo, avec robots ou cible) et à joueursMax joueurs (couleurs et places réparties par playerId).
+[ ]
+Tous les textes sont en français, rien d'important dans les 56 px en haut à droite.
+[ ]
+destroy() supprime minuteurs, écouteurs et éléments créés ; init() repart d'un état neuf.
+[ ]
+Aucun alert, confirm, fetch, WebSocket, ni accès au réseau ou au reste de la page.
+[ ]
+Testé mentalement : partie solo, arrivée d'un invité, invité qui quitte, fin de partie, retour au salon puis nouvelle manche.
+7. Comment le professeur teste ton jeu
+Il ouvre Arena P2P Studio et colle ton fichier dans « Ajouter un jeu ».
+Il clique sur « Tester en solo », puis sur « Créer le salon » pour inviter des amis.
+Chaque ami colle le même fichier dans son studio, choisit le jeu et saisit le code à 4 lettres.
+L'hôte choisit le nombre de joueurs maximum (selon la capacité de sa connexion) et lance la partie.
+Rends uniquement le code du jeu, prêt à être collé.
