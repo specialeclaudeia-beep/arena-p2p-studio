@@ -1,0 +1,29 @@
+{
+  "id": "three3d",
+  "moduleVersion": "0.1.0",
+  "entry": "index.js",
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "vendor": {
+    "three": {
+      "version": "0.180.0",
+      "license": "MIT",
+      "source": "npm:three@0.180.0",
+      "tarballIntegrity": "sha512-o+qycAMZrh+TsE01GqWUxUIKR1AL0S8pq7zDkYOQw8GqfX8b8VoCKYUoHbhiX5j+7hr8XsuHDVU6+gkQJQKg9w==",
+      "root": "vendor/three-0.180.0",
+      "files": {
+        "LICENSE": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",
+        "build/three.core.js": "eb077d2417f61d3e6d9264c317cabc4ea35769ed6b0ab533067292a550784c20",
+        "build/three.module.js": "c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a",
+        "examples/jsm/loaders/GLTFLoader.js": "798c46e86802c78454a7a7521a8d02f78e55bc7d61b6a922f224338173108361",
+        "examples/jsm/utils/BufferGeometryUtils.js": "710252d92feb6140f6d9acd4b3085dfa088f80618f46d3ac005b449225a11279"
+      },
+      "patched": {
+        "examples/jsm/loaders/GLTFLoader.js": "bare specifier 'three' rewritten to '../../../build/three.module.js'",
+        "examples/jsm/utils/BufferGeometryUtils.js": "bare specifier 'three' rewritten to '../../../build/three.module.js'"
+      }
+    }
+  },
+  "notes": "Three.js est chargé à l'initialisation du module uniquement, depuis les fichiers vendorisés. Aucun CDN. Les modules vendorisés ne sont pas ajoutés à engine/package.json."
+}

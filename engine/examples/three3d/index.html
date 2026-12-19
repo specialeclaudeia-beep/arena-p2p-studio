@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Arena Engine — exemple Three.js (v0.1)</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b0f14; color: #e8eef5; font-family: system-ui, sans-serif; overflow: hidden; }
+    /* Zone de la scène : le module pose sa bande de rendu sous les 56 px réservés. */
+    #stage { position: fixed; inset: 0; }
+    /* Simule la bande réservée du Studio (56 px) : rien d'important ne doit être dessiné dessous. */
+    #studio-band { position: fixed; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 12px;
+      background: #111824; z-index: 2; box-sizing: border-box; font-size: 14px; }
+    #studio-band button { background: #223047; color: inherit; border: 1px solid #36507a; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+    #status { opacity: .8; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="studio-band">
+    <button id="btn-projection" type="button">Caméra : perspective</button>
+    <button id="btn-light" type="button">Lumière ponctuelle : off</button>
+    <button id="btn-follow" type="button">Suivi : balle</button>
+    <span id="status">Initialisation…</span>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
