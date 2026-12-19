@@ -1,0 +1,2309 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Arena P2P Studio — Hébergez vos jeux multijoueurs</title>
+<script defer="" src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'"></script>
+<style>
+:root{--bg:#070d1a;--panel:#101c31;--panel2:#0a1628;--line:#293c59;--txt:#f1f6ff;--muted:#9db0cf;--dim:#7d92b3;--blue:#4a95ff;--green:#22d39b;--amber:#ffd166;--red:#ff6178;--violet:#ab93ff}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;user-select:none;display:flex;flex-direction:column}
+body:before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#7d9bd109 1px,transparent 1px),linear-gradient(90deg,#7d9bd109 1px,transparent 1px),radial-gradient(ellipse 90% 55% at 50% -5%,#1b3f7d66,transparent 70%),radial-gradient(ellipse 55% 45% at 100% 30%,#3c2a7a3d,transparent 70%),radial-gradient(ellipse 55% 45% at 0% 55%,#0d4a5a3d,transparent 70%);background-size:52px 52px,52px 52px,auto,auto,auto}
+input,textarea,.code-display,.selection{user-select:text;-webkit-user-select:text}
+button{font:inherit;color:inherit}
+button,summary{cursor:pointer;touch-action:manipulation}
+a{color:#8bbcff}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;background:#0a1628;border:1px solid #22364f;padding:1px 5px;border-radius:5px;color:#b9d2f6;overflow-wrap:anywhere}
+svg{flex:none}
+.hidden{display:none!important}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #73b2ff;outline-offset:2px}
+
+/* ───── En-tête ───── */
+.top{position:sticky;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px clamp(16px,3.4vw,46px);background:#0a1322e8;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+.marque{display:flex;align-items:center;gap:11px;min-width:0}
+.marque b{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:17px;font-weight:850;letter-spacing:.2px;line-height:1.1}
+.marque i{font-style:normal;color:#5fa4ff}
+.marque small{display:block;font-size:11px;color:var(--dim);margin-top:3px;font-weight:500}
+.top-actions{display:flex;align-items:center;gap:8px;flex:none}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#b9cbe8;background:#14233b;border:1px solid #2c4263;border-radius:99px;padding:7px 12px;white-space:nowrap}
+.badge:before{content:"";width:6px;height:6px;border-radius:50%;background:#4a95ff;box-shadow:0 0 8px #4a95ff}
+.badge.actif{color:#82e9c5;border-color:#276b58;background:#0d2a25}
+.badge.actif:before{background:#22d39b;box-shadow:0 0 8px #22d39b}
+
+/* ───── Boutons ───── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:11px 17px;border:1px solid transparent;border-radius:12px;background:#1b2c47;color:#e8f1ff;font-size:14.5px;font-weight:750;letter-spacing:.1px;transition:transform .12s,filter .15s,border-color .15s,background .15s;text-decoration:none}
+.btn:hover:not(:disabled){filter:brightness(1.13)}
+.btn:active:not(:disabled){transform:scale(.975)}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn.plein{width:100%}
+.btn.primaire{background:linear-gradient(118deg,#4d9bff,#2d6cf0);box-shadow:0 8px 24px #1c62ff45,inset 0 1px #ffffff40}
+.btn.succes{background:linear-gradient(118deg,#1cc79b,#0a9a78);color:#031713;box-shadow:0 8px 22px #0fa47d33,inset 0 1px #ffffff3d}
+.btn.danger{background:linear-gradient(118deg,#ff7b5f,#e8455f);color:#27060d;box-shadow:0 8px 22px #e8455f38,inset 0 1px #ffffff45}
+.btn.fantome{background:#16253d;border-color:#31486b;color:#d5e3fb}
+.btn.fantome:hover:not(:disabled){border-color:#4b6b9c;background:#1a2c48}
+.btn.petit{min-height:38px;padding:8px 13px;font-size:12.5px;border-radius:10px}
+.btn.minuscule{min-height:32px;padding:6px 11px;font-size:11.5px;border-radius:9px}
+.btn.grand{min-height:54px;font-size:17px;border-radius:14px}
+.btn.icone{width:38px;min-height:38px;height:38px;padding:0;border-radius:10px;background:#17273f;border:1px solid #2d4364;color:#c8daf5;font-size:15px}
+.btn.icone.danger{background:#31161f;border-color:#5f2a39;color:#ff98a9}
+
+/* ───── Structure des vues ───── */
+#app{flex:1;display:flex;flex-direction:column}
+.vue{width:100%;max-width:1140px;margin:0 auto;padding:clamp(20px,3.4vw,40px) clamp(16px,3.2vw,30px) 70px;animation:apparait .28s ease both}
+@keyframes apparait{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.sur-titre{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase;color:#a9bede}
+.point{width:7px;height:7px;border-radius:50%;background:#2bdc9f;box-shadow:0 0 10px #2bdc9f;flex:none}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.04;letter-spacing:-1.8px;margin:14px 0 16px;font-weight:820}
+h2{font-size:clamp(22px,2.8vw,29px);letter-spacing:-.7px;margin:0;font-weight:800}
+h3{font-size:19px;letter-spacing:-.35px;margin:0 0 9px;font-weight:780}
+p{margin:0 0 12px}
+.retour-lien{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:6px 2px;margin:-4px 0 18px;color:#a8c0e2;font-size:13px;font-weight:650}
+.retour-lien:hover{color:#fff}
+.entete-vue{max-width:760px;margin-bottom:26px}
+.entete-vue p{color:var(--muted);font-size:15px;line-height:1.65;margin:0}
+.lead{color:#b8c9e3;font-size:clamp(15px,1.55vw,17.5px);line-height:1.65;max-width:57ch}
+
+/* ───── Accueil ───── */
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:clamp(22px,4vw,52px);align-items:end;padding:clamp(10px,2vw,26px) 0 clamp(26px,4vw,48px)}
+.hero h1{margin-top:18px}
+.degrade{background:linear-gradient(100deg,#66a7ff,#93e2ff 46%,#b6a0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.hero-stats{display:flex;flex-direction:column;gap:0;border:1px solid var(--line);border-radius:18px;background:#0e1a2ecc;overflow:hidden}
+.hero-stats>div{padding:16px 20px;border-bottom:1px solid #22344f}
+.hero-stats>div:last-child{border-bottom:0}
+.hero-stats b{display:block;font-size:23px;letter-spacing:-.6px;line-height:1.15;font-weight:820}
+.hero-stats span{display:block;font-size:12px;color:var(--dim);margin-top:3px}
+.titre-section{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.titre-section p{margin:0;font-size:12.5px;color:var(--dim)}
+.titre-section{align-items:center}
+.titre-section>div:first-child{min-width:0}
+.menu-recents{display:flex;align-items:center;gap:9px;margin:0;cursor:default}
+.menu-recents>span{font-size:10.5px;font-weight:750;letter-spacing:1.2px;text-transform:uppercase;color:#93a9c9;white-space:nowrap}
+.menu-recents select{min-height:42px;max-width:260px;padding:9px 34px 9px 13px;border-radius:11px;border:1px solid #31476a;background-color:#0a1526;color:#e9f3ff;font:inherit;font-size:13px;font-weight:650;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2391add3' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;cursor:pointer}
+.menu-recents select:hover{border-color:#45618d}
+@media (max-width:600px){.menu-recents{width:100%}.menu-recents select{flex:1;max-width:none;min-width:0}}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:15px}
+.carte{display:flex;flex-direction:column;min-height:232px;padding:19px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(160deg,#13213a,#0e192c);box-shadow:0 16px 40px #02071359;transition:transform .16s,border-color .16s}
+.carte:hover{transform:translateY(-2px);border-color:#3f5d8e}
+.carte-haut{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:13px}
+.vignette{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:22px;font-weight:900;color:#06122a;background:var(--c,#4a95ff);box-shadow:0 9px 22px #00000055,inset 0 1px #ffffff66;flex:none}
+.etiquettes{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.etiquette{font-size:10.5px;font-weight:750;letter-spacing:.2px;padding:5px 8px;border-radius:7px;background:#1b2d49;color:#b7ccec;border:1px solid #2d4467;white-space:nowrap}
+.etiquette.demo{color:#ffd777;background:#372c13;border-color:#66501d}
+.etiquette.neutre{color:#8fa6c8;background:#142033;border-color:#263a58}
+.carte h3{margin:0 0 6px;font-size:19.5px;letter-spacing:-.45px;overflow-wrap:anywhere}
+.carte .desc{flex:1;margin:0 0 13px;font-size:13.5px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+.carte-meta{font-size:11px;color:#7f94b5;margin-bottom:13px;line-height:1.45}
+.carte-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.carte-ajout{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:232px;padding:20px;border-radius:18px;border:1.5px dashed #38527a;background:#0d182b80;color:#b5c9e7;text-align:center;font:inherit;transition:border-color .16s,background .16s}
+.carte-ajout span{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#16263f;border:1px solid #31486b;font-size:25px;line-height:1;margin-bottom:5px;color:#8fc1ff}
+.carte-ajout b{font-size:14.5px}
+.carte-ajout small{font-size:12px;color:var(--dim)}
+.carte-ajout:hover{border-color:#5b83bd;background:#101d3380}
+.etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:38px}
+.etape{padding:19px;border-radius:16px;border:1px solid #22344f;background:#0d1a2dcc}
+.etape .num{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:9px;background:#172b47;border:1px solid #2d4568;color:#8fc1ff;font-size:12px;font-weight:800;margin-bottom:12px}
+.etape h3{font-size:15.5px;margin-bottom:6px;letter-spacing:-.2px}
+.etape p{font-size:13px;line-height:1.6;color:var(--dim);margin:0}
+
+/* ───── Panneaux, formulaires ───── */
+.panneau{padding:clamp(18px,2.4vw,26px);border-radius:18px;border:1px solid var(--line);background:linear-gradient(168deg,#111f36,#0c1729);box-shadow:0 18px 48px #02071359}
+.grille-import{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:16px;align-items:start}
+.grille-salon{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
+.grille-lobby{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;align-items:start}
+.grille-import .panneau,.grille-salon .panneau,.grille-lobby .panneau{display:flex;flex-direction:column}
+label{display:block;margin:0 0 7px;font-size:11.5px;font-weight:750;letter-spacing:.9px;text-transform:uppercase;color:#9fb5d6}
+label small{text-transform:none;letter-spacing:0;font-weight:500;color:#7d92b3;font-size:11.5px}
+input[type=text],textarea{display:block;width:100%;background:#081221;border:1px solid #2f4567;border-radius:11px;padding:13px 14px;color:#f0f6ff;font:inherit;font-size:15px;transition:border-color .15s}
+input[type=text]::placeholder,textarea::placeholder{color:#6d83a3}
+input[type=text]:hover,textarea:hover{border-color:#45618d}
+textarea{min-height:292px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.58;white-space:pre;tab-size:2;text-transform:none;letter-spacing:0}
+input:disabled,textarea:disabled{opacity:.5;cursor:not-allowed}
+.champ{margin-bottom:18px}
+#champCode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:29px;font-weight:800;letter-spacing:.32em;text-align:center;text-transform:uppercase;padding:14px 8px 14px 22px;color:#ffd66b;margin-bottom:10px}
+#champNom{letter-spacing:0;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.actions .btn{flex:1;min-width:150px}
+.erreur{margin:13px 0 0;padding:11px 13px;border-radius:10px;background:#371722;border:1px solid #7b2f43;color:#ffb4c0;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.avertissement{margin:14px 0 0;font-size:11.5px;line-height:1.6;color:#8a9ab4}
+.petit{font-size:12.5px;line-height:1.6;color:var(--dim);margin:0 0 12px}
+.note{font-size:12px;line-height:1.62;color:#8499b9;margin:14px 0 0}
+.divider{display:flex;align-items:center;gap:13px;margin:20px 0;font-size:11px;font-weight:750;letter-spacing:1.4px;color:#8ea3c3}
+.divider:before,.divider:after{content:"";flex:1;height:1px;background:#2a3d5a}
+.etiquette-violette{display:inline-flex;align-self:flex-start;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#cab9ff;background:#261f45;border:1px solid #453a78;border-radius:7px;padding:5px 9px;margin-bottom:14px}
+.liste-coches{list-style:none;margin:14px 0 18px;padding:0;display:flex;flex-direction:column;gap:9px}
+.liste-coches li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.55;color:#b3c6e2}
+.liste-coches li:before{content:"✓";color:#4fe2b4;font-weight:800;flex:none;font-size:12px;margin-top:1px}
+.panneau .btn+ .btn{margin-top:9px}
+
+/* ───── Test de connexion, capacité ───── */
+.titre-panneau{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.titre-panneau h3{margin:0}
+.mesures{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.mesure{padding:13px 14px;border-radius:13px;border:1px solid #273c5b;background:#0a1526;min-width:0}
+.mesure small{display:block;font-size:10px;font-weight:750;letter-spacing:.9px;text-transform:uppercase;color:#8ea6c8;margin-bottom:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mesure b{display:block;font-size:22px;font-weight:820;letter-spacing:-.7px;line-height:1.1;white-space:nowrap}
+.mesure b i{font-style:normal;font-size:11px;font-weight:600;letter-spacing:0;color:#8fa8c9;margin-left:3px}
+.mesure small em{font-style:normal;text-transform:none;letter-spacing:0;color:#6f87a8}
+.mesure.reco{border-color:#2a6b57;background:linear-gradient(150deg,#0d2924,#0b1d1f)}
+.mesure.reco b{color:#63ebbc}
+.mesure.reco small{color:#7fbaa8}
+.chargement-ligne{display:flex;align-items:center;gap:11px;padding:17px 15px;border-radius:12px;border:1px solid #273c5b;background:#0a1526;font-size:13.5px;color:#b5c9e6;line-height:1.5}
+.rond{width:19px;height:19px;flex:none;border:2.5px solid #31486b;border-top-color:#74b1ff;border-radius:50%;animation:tourne .8s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+.detail-test{font-size:12px;line-height:1.6;color:#879dbd;margin:11px 0 0}
+.bloc-capacite{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-top:18px;padding-top:18px;border-top:1px solid #23364f}
+.bloc-capacite label{margin-bottom:9px}
+.bloc-capacite .petit{flex:1 1 200px;margin:0;min-width:170px}
+.stepper{display:inline-flex;align-items:center;background:#0a1526;border:1px solid #31476a;border-radius:12px;overflow:hidden;flex:none}
+.stepper button{width:46px;height:48px;border:0;background:#14233b;color:#e6f0ff;font-size:23px;font-weight:650;line-height:1;transition:background .15s}
+.stepper button:hover:not(:disabled){background:#1d3150}
+.stepper button:disabled{opacity:.32;cursor:not-allowed}
+.stepper output{min-width:54px;padding:0 4px;text-align:center;font-size:22px;font-weight:820;font-variant-numeric:tabular-nums}
+.alerte{margin:14px 0 0;padding:11px 13px;border-radius:10px;border:1px solid #6d521d;background:#372b12;color:#ffd489;font-size:12.5px;line-height:1.55}
+.bloc-solo{margin-top:18px;padding-top:18px;border-top:1px solid #23364f}
+.bloc-solo .petit{margin:9px 0 0}
+
+/* ───── Salon ───── */
+.lobby-entete{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;max-width:none;flex-wrap:wrap}
+.lobby-entete>div{flex:1 1 320px;max-width:760px}
+.lobby-entete h1{font-size:clamp(28px,4.4vw,44px);margin-bottom:10px}
+.code-display{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(42px,9vw,62px);font-weight:820;line-height:1.1;letter-spacing:.2em;text-align:center;color:#ffd66b;background:#071120;border:1px dashed #46597c;border-radius:14px;padding:16px 6px 16px .2em;margin:8px 0 12px;text-shadow:0 0 28px #ffd16640;overflow-wrap:anywhere}
+.info-capacite{margin:15px 0 0;font-size:12.5px;line-height:1.55;color:#9fb4d4}
+.info-capacite b{color:#dbe8fb}
+.titre-liste{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px}
+.titre-liste h3{margin:0;font-size:16px}
+.compteur{font-size:11.5px;font-weight:750;padding:4px 9px;border-radius:99px;background:#172b47;border:1px solid #2c4365;color:#bcd2f0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.roster{list-style:none;margin:11px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;max-height:290px;overflow-y:auto}
+.joueur{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid #1f314c;background:#0a1526;font-size:13.5px}
+.joueur.moi{border-color:#35669f;background:#0d1d35}
+.joueur.libre{opacity:.42;border-style:dashed;background:transparent}
+.pastille{width:10px;height:10px;border-radius:3px;flex:none;box-shadow:0 0 9px #0008}
+.joueur.libre .pastille{background:#40586f!important;box-shadow:none}
+.joueur .nom{flex:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.joueur .nom em{font-style:normal;font-size:10.5px;color:#8ea9cd;letter-spacing:.3px}
+.joueur .ping{font-size:11px;color:#6fe0b6;font-variant-numeric:tabular-nums;white-space:nowrap}
+.joueur.libre .nom{color:#8297b7;font-size:12px}
+.conf-capacite{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-top:22px;padding-top:18px;border-top:1px solid #23364f}
+.conf-capacite label{display:block;margin-bottom:5px}
+.conf-capacite .petit{margin:0}
+#panneauHote .btn.succes{margin-top:4px}
+#panneauInvite .chargement{display:flex;align-items:center;gap:10px;margin-top:20px;padding:14px;border-radius:12px;border:1px solid #273c5b;background:#0a1526;font-size:13px;color:#a8bfe0}
+
+/* ───── Vue jeu (superposée) ───── */
+#vueJeu{position:fixed;inset:0;z-index:80;background:#050b17;display:none}
+#vueJeu.actif{display:block}
+#gameContainer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none}
+#btnRetourJeu{position:absolute;z-index:5;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:10px 15px;border-radius:11px;border:1px solid #45597c;background:#14243dec;color:#eef5ff;font-size:13px;font-weight:750;backdrop-filter:blur(10px);box-shadow:0 8px 24px #0009}
+#btnRetourJeu:hover{background:#1c3050f2;border-color:#6288bd}
+.erreur-jeu{max-width:520px;margin:20px;padding:24px;border-radius:16px;border:1px solid #7b2f43;background:#241420;display:flex;flex-direction:column;gap:10px;user-select:text}
+.erreur-jeu b{font-size:18px;color:#ffc2cc}
+.erreur-jeu span{font-family:ui-monospace,monospace;font-size:12.5px;line-height:1.6;color:#ffd7de;overflow-wrap:anywhere}
+.erreur-jeu small{font-size:12px;line-height:1.6;color:#c4a6b0}
+
+/* ───── Modales, toast ───── */
+dialog.modale{width:100%;max-width:min(470px,92vw);margin:auto;padding:26px 25px 24px;border-radius:20px;border:1px solid #3a5074;background:linear-gradient(168deg,#162643,#0e192d);color:var(--txt);box-shadow:0 34px 100px #000c;overflow:auto}
+dialog.modale::backdrop{background:#030811d9;backdrop-filter:blur(7px)}
+dialog.modale[open]{animation:apparait .2s ease both}
+.modale-icone{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;margin-bottom:16px;font-size:24px;background:#392c12;border:1px solid #6f5620;color:#ffd166}
+dialog.modale h2{margin:0 0 12px;font-size:25px;letter-spacing:-.6px;line-height:1.15}
+dialog.modale p{font-size:14px;line-height:1.68;color:#bfd0e8}
+dialog.modale p b{color:#fff}
+.modale-actions{display:flex;flex-direction:column;gap:9px;margin-top:20px}
+.modale-actions .btn{margin:0}
+.res-ligne{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:11px 2px;border-bottom:1px solid #283a56;font-size:14px;line-height:1.45}
+.res-ligne:last-child{border-bottom:0}
+.res-ligne span{color:#b6c9e5;min-width:0;overflow-wrap:anywhere}
+.res-ligne b{color:#f3f8ff;white-space:nowrap;font-variant-numeric:tabular-nums}
+.res-ligne:first-child span{color:#fff}
+.res-ligne:first-child b{color:#ffd166}
+#resultatsListe{margin:16px 0 20px;padding:4px 14px;border-radius:13px;border:1px solid #293d5c;background:#0a1526;max-height:44vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;width:max-content;max-width:min(92vw,460px);padding:12px 18px;border-radius:13px;border:1px solid #3f5a85;background:#16263fee;color:#e9f2ff;font-size:13.5px;line-height:1.5;text-align:center;box-shadow:0 18px 50px #000a;backdrop-filter:blur(10px);animation:monte .22s ease both}
+@keyframes monte{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ───── Adaptations mobiles ───── */
+@media (max-width:900px){
+  .grille-import,.grille-salon,.grille-lobby{grid-template-columns:minmax(0,1fr)}
+  .hero{grid-template-columns:minmax(0,1fr);gap:24px}
+  .hero-stats{flex-direction:row;border-radius:16px}
+  .hero-stats>div{flex:1;padding:13px 15px;border-bottom:0;border-right:1px solid #22344f;min-width:0}
+  .hero-stats>div:last-child{border-right:0}
+  .hero-stats b{font-size:19px}
+  .hero-stats span{font-size:11px}
+  .etapes{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+  .marque small{display:none}
+  .marque b{font-size:15.5px}
+  .marque svg{width:32px;height:27px}
+  .top{padding:11px 14px}
+  .badge{font-size:11px;padding:6px 10px}
+  .vue{padding-left:14px;padding-right:14px;padding-bottom:56px}
+  h1{letter-spacing:-1.2px}
+  .hero{padding-bottom:26px}
+  .hero-actions .btn{flex:1 1 100%}
+  .carte-actions .btn.petit{flex:1 1 auto}
+  .mesures{grid-template-columns:1fr 1fr}
+  .mesure.reco{grid-column:1/-1}
+  .mesure b{font-size:20px}
+  .bloc-capacite{align-items:stretch}
+  .bloc-capacite .petit{flex-basis:100%;order:3}
+  .stepper{align-self:flex-start}
+  .conf-capacite{align-items:flex-start}
+  .conf-capacite>div:first-child{flex:1 1 140px}
+  .titre-panneau{flex-wrap:wrap}
+  .code-display{font-size:clamp(38px,12vw,54px);letter-spacing:.16em;padding-left:.16em}
+  dialog.modale{padding:22px 19px 20px}
+  .res-ligne{font-size:13px;gap:12px}
+  label small{display:block;margin-top:2px}
+}
+@media (max-height:720px){
+  .hero{padding-top:6px;padding-bottom:22px}
+  .hero h1{margin-top:12px;margin-bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="marque">
+    <svg width="37" height="31" viewBox="0 0 36 30" aria-hidden="true"><path fill="#4a95ff" d="M11 4h14q6 0 8 9l2 9q0 7-6 5l-6-6H13l-6 6q-6 2-6-5l2-9q2-9 8-9"></path><path stroke="#06122a" stroke-width="2.6" stroke-linecap="round" d="M8 13h7m-3.5-3.5v7"></path><g fill="#06122a"><circle cx="23" cy="15" r="1.8"></circle><circle cx="27" cy="11" r="1.8"></circle></g></svg>
+    <span><b>ARENA <i>P2P</i> STUDIO</b><small>Hébergez vos jeux, sans serveur à louer</small></span>
+  </div>
+  <div class="top-actions">
+    <span class="badge" id="badgeReseau">0 jeu</span>
+    <button class="btn fantome petit" id="btnKit">⬇ Kit IA</button>
+  </div>
+</header>
+
+<main id="app">
+  <!-- ══════════ ACCUEIL / BIBLIOTHÈQUE ══════════ -->
+  <section id="vueJeux" class="vue">
+    <div class="hero">
+      <div>
+        <div class="sur-titre"><span class="point"></span> Studio multijoueur · pair-à-pair · sans compte</div>
+        <h1>Collez un jeu.<br><span class="degrade">Tous vos amis le rejoignent.</span></h1>
+        <p class="lead">Arena héberge vos jeux HTML5 directement depuis votre navigateur : salon privé, réseau, classement et capacité d’accueil sont gérés pour vous. Aucun serveur à louer, aucun compte à créer.</p>
+        <div class="hero-actions">
+          <button class="btn primaire" id="btnNouveauJeu">＋ Ajouter un jeu</button>
+          <button class="btn fantome" id="btnKit2">⬇ Télécharger le kit IA</button>
+          <button class="btn fantome" id="btnStudio">⬇ Télécharger le studio (.html)</button>
+        </div>
+      </div>
+      <div class="hero-stats" aria-label="En bref">
+        <div><b>1 à 16</b><span>joueurs par salon</span></div>
+        <div><b>0 €</b><span>service à louer</span></div>
+        <div><b>100 %</b><span>dans votre navigateur</span></div>
+      </div>
+    </div>
+
+    <div class="titre-section">
+      <div><h2>Mes jeux</h2><p>Enregistrés dans ce navigateur · les plus récents en premier</p></div>
+      <label class="menu-recents" for="choixRecent"><span>Accès rapide</span>
+        <select id="choixRecent" aria-label="Choisir un jeu récent"></select>
+      </label>
+    </div>
+    <div id="grilleJeux" class="grille"></div>
+
+    <div class="etapes">
+      <div class="etape"><span class="num">1</span><h3>Vous créez le jeu avec une IA</h3><p>Téléchargez le kit ci-dessus et donnez-le à votre IA. Elle rend un simple fichier <code>.js</code> qui définit <code>window.GamePlugin</code>.</p></div>
+      <div class="etape"><span class="num">2</span><h3>Vous le collez ici</h3><p>Le studio vérifie le contrat, l’enregistre dans votre bibliothèque et mesure votre connexion pour savoir combien de joueurs vous pouvez accueillir.</p></div>
+      <div class="etape"><span class="num">3</span><h3>Vous hébergez le salon</h3><p>Vos amis saisissent le code à 4 lettres. Votre navigateur fait tourner la partie et diffuse l’état à tous les joueurs en temps réel.</p></div>
+    </div>
+  </section>
+
+  <!-- ══════════ IMPORT D'UN JEU ══════════ -->
+  <section id="vueImporter" class="vue hidden">
+    <button class="retour-lien" id="btnRetourAccueil1" type="button">← Retour à mes jeux</button>
+    <div class="entete-vue">
+      <div class="sur-titre">Import d’un jeu</div>
+      <h1>Collez le code du jeu.</h1>
+      <p>Le studio détecte <code>window.GamePlugin</code>, enregistre le jeu et vous laisse tester votre connexion avant d’ouvrir un salon.</p>
+    </div>
+    <div class="grille-import">
+      <form class="panneau" id="formImport" novalidate="">
+        <div class="champ">
+          <label for="champNom">Nom du jeu <small>(facultatif si le code en contient déjà un)</small></label>
+          <input type="text" id="champNom" maxlength="50" placeholder="Ex. Course des pandas" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="champ">
+          <label for="champSource">Code JavaScript du jeu <small>ou fichier HTML contenant window.GamePlugin</small></label>
+          <textarea id="champSource" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="// Collez ici le fichier .js fourni par l’IA…"></textarea>
+        </div>
+        <p class="erreur" id="erreurImport" role="alert" hidden=""></p>
+        <div class="actions">
+          <button type="submit" class="btn primaire" id="btnEnregistrerJeu">Enregistrer le jeu</button>
+          <button type="button" class="btn fantome" id="btnVider">Vider</button>
+        </div>
+        <p class="avertissement">⚠ N’importez que du code de confiance : il s’exécute dans votre navigateur avec les mêmes droits que cette page.</p>
+      </form>
+      <aside class="panneau">
+        <div class="etiquette-violette">Pour votre IA</div>
+        <h3>Le kit à donner à l’IA</h3>
+        <p class="petit" style="font-size:13.5px;line-height:1.65;color:#b3c6e2">Un seul fichier à transmettre : le contrat <code>window.GamePlugin</code>, l’API réseau <code>net</code>, les règles d’autorité de l’hôte et un exemple complet. Votre IA écrit un fichier <code>.js</code> ; vous le collez ici.</p>
+        <ul class="liste-coches">
+          <li>Contrat et cycle de vie expliqués simplement</li>
+          <li>Toutes les méthodes réseau, sans code PeerJS</li>
+          <li>Un jeu d’exemple complet, testable en solo</li>
+          <li>Une liste de contrôle avant de rendre le jeu</li>
+        </ul>
+        <button type="button" class="btn primaire plein" id="btnKit3">⬇ Télécharger le kit IA (.md)</button>
+        <button type="button" class="btn fantome plein" id="btnCopierKit">Copier le kit pour l’IA</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ══════════ PRÉPARATION D'UN SALON ══════════ -->
+  <section id="vueSalon" class="vue hidden">
+    <button class="retour-lien" id="btnRetourAccueil2" type="button">← Retour à mes jeux</button>
+    <div class="entete-vue">
+      <div class="sur-titre" id="salonType">Héberger un jeu</div>
+      <h1 id="salonNom">—</h1>
+      <p id="salonDesc"></p>
+      <div class="etiquettes" id="salonTags" style="justify-content:flex-start;margin-top:14px"></div>
+    </div>
+    <div class="grille-salon">
+      <div class="panneau">
+        <div class="titre-panneau"><h3>Capacité de votre connexion</h3><button class="btn fantome minuscule" id="btnRefaireTest" type="button">Refaire le test</button></div>
+        <div id="resultatsTest" aria-live="polite"></div>
+        <p class="note">Votre navigateur est le serveur : c’est votre débit montant qui alimente chaque invité. Estimation à partir de votre liaison vers Cloudflare, avec une marge de sécurité. Sur certains réseaux mobiles restrictifs, un relais TURN peut être nécessaire pour établir la liaison.</p>
+        <div class="bloc-capacite">
+          <div>
+            <label for="valeurMax">Joueurs maximum dans le salon</label>
+            <div class="stepper" role="group" aria-label="Nombre maximal de joueurs">
+              <button type="button" id="btnMaxMoins" aria-label="Retirer un joueur">−</button>
+              <output id="valeurMax" for="btnMaxMoins btnMaxPlus">…</output>
+              <button type="button" id="btnMaxPlus" aria-label="Ajouter un joueur">+</button>
+            </div>
+          </div>
+          <p class="petit" id="aideCapacite">Test de connexion en cours…</p>
+        </div>
+      </div>
+      <div class="panneau">
+        <div id="blocMulti">
+          <h3>Ouvrir un salon</h3>
+          <p class="petit">Le salon reste ouvert pendant la partie. Chaque invité doit posséder le même fichier de jeu et saisir le code à 4 lettres.</p>
+          <button type="button" class="btn primaire plein grand" id="btnCreerSalon">Créer le salon</button>
+          <div class="divider">OU</div>
+          <form id="formRejoindre">
+            <label for="champCode">Rejoindre un salon avec un code</label>
+            <input type="text" id="champCode" maxlength="4" placeholder="CODE À 4 LETTRES" autocomplete="off" spellcheck="false" autocapitalize="characters" inputmode="text">
+            <button type="submit" class="btn succes plein" id="btnRejoindreSalon">Rejoindre le salon</button>
+          </form>
+          <p class="erreur" id="erreurConnexion" role="alert" hidden=""></p>
+        </div>
+        <p class="petit hidden" id="noteSolo" style="margin-bottom:0">Ce jeu se joue uniquement en solo : l’hébergement d’un salon n’est pas proposé.</p>
+        <div class="bloc-solo">
+          <button type="button" class="btn fantome plein" id="btnSolo">▶ Tester le jeu en solo</button>
+          <p class="petit">Mode solo : aucun réseau n’est utilisé. Idéal pour vérifier le jeu avant d’inviter des amis.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ SALON ══════════ -->
+  <section id="vueLobby" class="vue hidden">
+    <div class="entete-vue lobby-entete">
+      <div>
+        <div class="sur-titre"><span class="point"></span> Salon ouvert · <span id="lobbyNomJeu">—</span></div>
+        <h1>Votre salon est prêt.</h1>
+        <p>Partagez le code ci-dessous. Chaque joueur sélectionne le même jeu dans son studio, puis saisit ce code.</p>
+      </div>
+      <button type="button" class="btn fantome" id="btnQuitterSalon">Quitter le salon</button>
+    </div>
+    <div class="grille-lobby">
+      <div class="panneau">
+        <label for="codeSalon">Code du salon</label>
+        <div class="code-display" id="codeSalon" aria-live="polite">----</div>
+        <button type="button" class="btn fantome plein" id="btnCopierCode">📋 Copier le code</button>
+        <p class="info-capacite" id="infoCapacite"></p>
+        <div class="titre-liste"><h3>Joueurs connectés</h3><span class="compteur" id="compteurJoueurs">1 / 2</span></div>
+        <ul class="roster" id="listeJoueurs" aria-live="polite"></ul>
+        <p class="note" id="notePartage">Chaque invité doit avoir importé le même fichier <code>.js</code>. Vous pouvez l’exporter depuis la fiche du jeu et le lui envoyer.</p>
+      </div>
+      <div class="panneau" id="panneauHote">
+        <div class="etiquette-violette">Vous êtes l’hôte</div>
+        <h3>Lancer la partie</h3>
+        <p class="petit" id="aideLancement"></p>
+        <button type="button" class="btn succes plein grand" id="btnLancer">▶ Lancer la partie</button>
+        <div class="conf-capacite">
+          <div><label>Limite de joueurs</label><p class="petit" id="recoRappel"></p></div>
+          <div class="stepper" role="group" aria-label="Limite de joueurs du salon">
+            <button type="button" id="btnCapMoins" aria-label="Retirer un joueur">−</button>
+            <output id="valeurCapacite">2</output>
+            <button type="button" id="btnCapPlus" aria-label="Ajouter un joueur">+</button>
+          </div>
+        </div>
+        <p class="alerte hidden" id="alerteCapacite"></p>
+      </div>
+      <div class="panneau hidden" id="panneauInvite">
+        <div class="etiquette-violette">Invité</div>
+        <h3>En attente de l’hôte…</h3>
+        <p class="petit">La partie démarrera automatiquement dès que l’hôte la lancera. Vous restez connecté au salon pour jouer plusieurs manches.</p>
+        <div class="chargement"><span class="rond"></span><span>Connexion maintenue avec l’hôte</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ══════════ ZONE DE JEU ══════════ -->
+<div id="vueJeu" aria-hidden="true">
+  <div id="gameContainer"></div>
+  <button type="button" id="btnRetourJeu">← Retour au salon</button>
+</div>
+
+<!-- ══════════ MODALES ══════════ -->
+<dialog class="modale" id="dlgCapacite" aria-labelledby="titreCapacite">
+  <div class="modale-icone" aria-hidden="true">⚠</div>
+  <h2 id="titreCapacite">Plus de joueurs que conseillé</h2>
+  <p id="texteCapacite"></p>
+  <div class="modale-actions">
+    <button type="button" class="btn fantome plein" id="btnRefuserCapacite">Rester à la capacité conseillée</button>
+    <button type="button" class="btn danger plein" id="btnAccepterCapacite">Accepter plus de joueurs quand même</button>
+  </div>
+</dialog>
+<dialog class="modale" id="dlgResultats" aria-labelledby="titreResultats">
+  <div class="sur-titre">Fin de partie</div>
+  <h2 id="titreResultats" style="margin-top:10px">Résultats</h2>
+  <div id="resultatsListe"></div>
+  <button type="button" class="btn primaire plein" id="btnFermerResultats">Retour au salon</button>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite" hidden=""></div>
+<noscript><p style="padding:20px;text-align:center">Activez JavaScript pour utiliser Arena P2P Studio.</p></noscript>
+
+<script type="text/plain" id="jeuDemoSource">
+/* ═══════════════════════════════════════════════════════════════════════════
+   ARÈNE CARRÉE — jeu de démonstration pour Arena P2P Studio
+   ---------------------------------------------------------------------------
+   Contrat respecté : window.GamePlugin = { init(conteneur, net), destroy() }.
+   L'hôte fait tourner la simulation à 20 Hz et diffuse l'état (STATE).
+   Les invités envoient uniquement leurs entrées (INPUT) ; l'hôte valide les
+   tirs et les scores. Ce fichier est un exemple complet : dupliquez-le et
+   remplacez la logique de jeu pour créer le vôtre, ou utilisez le kit IA.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var L = 720;                       // arène logique (toujours un carré)
+  var DUREE = 60;                    // secondes
+  var COULEURS = ['#3d8bff', '#ff4d6d', '#22d39b', '#fbbf24', '#a78bfa', '#22d3ee', '#fb923c', '#f472b6'];
+  var GRIS = '#b3c1d8';
+  var VITESSE = 10.6, VITESSE_TIR = 18.5, CADENCE = 4, CADENCE_ROBOT = 22;
+
+  var net = null, racine = null, canvas = null, ctx = null, host = false, moi = 0;
+  var arret = true, frame = 0, sim = 0;
+  var acteurs = new Map(), tirs = [], commandes = {}, etat = null, precedent = null, instant = 0;
+  var clavier = {}, pointeurs = new Map(), stickId = null, visee = null;
+  var tick = 0, restant = 0, seq = 0, fini = false;
+  var clesEnvoi = '', tempsEnvoi = 0;
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function nomDe(id, bot) { return bot ? 'Robot ' + (id - 99) : id === 0 ? 'Hôte' : 'Invité ' + id; }
+
+  function ajouter(id, bot, index, total) {
+    var ang = -Math.PI / 2 + index * (Math.PI * 2 / Math.max(1, total));
+    acteurs.set(id, { id: id, bot: !!bot, x: 360 + Math.cos(ang) * 238, y: 360 + Math.sin(ang) * 238, score: 0, cool: 0 });
+  }
+
+  /* ─────────── Entrées : tactile, souris, clavier ─────────── */
+  function position(e) {
+    var r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width * L, y: (e.clientY - r.top) / r.height * L };
+  }
+  function surBas(e) {
+    if (arret) return;
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    var p = position(e);
+    pointeurs.set(e.pointerId, { x0: p.x, y0: p.y, x: p.x, y: p.y, bouge: 0 });
+    if (stickId === null) stickId = e.pointerId;
+  }
+  function surBouge(e) {
+    var p = pointeurs.get(e.pointerId);
+    if (!p) return;
+    var q = position(e);
+    p.bouge += Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+    p.x = q.x; p.y = q.y;
+  }
+  function surTire(e) {
+    var p = pointeurs.get(e.pointerId);
+    if (!p) return;
+    if (p.bouge < 14) visee = position(e);       // un appui bref = un tir vers ce point
+    surAnnule(e);
+  }
+  function surAnnule(e) {
+    if (!pointeurs.has(e.pointerId)) return;
+    pointeurs.delete(e.pointerId);
+    if (stickId === e.pointerId) stickId = pointeurs.size ? pointeurs.keys().next().value : null;
+  }
+  function surTouche(e) {
+    var code = e.code;
+    if (e.type === 'keydown' && (code === 'Space' || code.indexOf('Arrow') === 0)) {
+      var el = document.activeElement;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      e.preventDefault();
+    }
+    clavier[code] = e.type === 'keydown';
+  }
+  function commandeLocale() {
+    var x = 0, y = 0, l, st, dx, dy, f;
+    if (stickId !== null) {
+      st = pointeurs.get(stickId);
+      if (st) {
+        dx = st.x - st.x0; dy = st.y - st.y0; l = Math.hypot(dx, dy);
+        if (l > 9) { f = Math.min(1, l / 55) / l; x = dx * f; y = dy * f; }
+      }
+    }
+    if (clavier.ArrowLeft) x -= 1;
+    if (clavier.ArrowRight) x += 1;
+    if (clavier.ArrowUp) y -= 1;
+    if (clavier.ArrowDown) y += 1;
+    l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    var a = clavier.Space ? 'auto' : null;
+    if (visee) { a = visee; visee = null; }
+    return { x: x, y: y, a: a };
+  }
+
+  /* ─────────── Autorité hôte : cibles, robots, tirs, score ─────────── */
+  function plusProche(a) {
+    var meilleur = null, dmin = Infinity;
+    acteurs.forEach(function (o) {
+      if (o.id === a.id) return;
+      var d = distance(a, o);
+      if (d < dmin) { dmin = d; meilleur = o; }
+    });
+    return meilleur;
+  }
+  function iaRobot(a) {
+    var cible = plusProche(a);
+    if (!cible) return { x: 0, y: 0, a: null };
+    var dx = cible.x - a.x, dy = cible.y - a.y, d = Math.hypot(dx, dy) || 1;
+    var k = d < 170 ? -0.85 : 0.42;
+    return { x: dx / d * k, y: dy / d * k, a: d < 440 ? 'auto' : null };
+  }
+  function aimValide(a) {
+    if (a === 'auto') return 'auto';
+    if (a && typeof a === 'object' && isFinite(a.x) && isFinite(a.y)) return { x: clamp(+a.x, -60, L + 60), y: clamp(+a.y, -60, L + 60) };
+    return null;
+  }
+  function terminer() {
+    if (fini) return;
+    fini = true;
+    var classement = [];
+    acteurs.forEach(function (a) { classement.push({ nom: nomDe(a.id, a.bot), score: a.score }); });
+    classement.sort(function (p, q) { return q.score - p.score || p.nom.localeCompare(q.nom); });
+    var res = {};
+    classement.forEach(function (c, i) {
+      res[(i + 1) + (i === 0 ? 'er' : 'e') + ' — ' + c.nom] = c.score + (c.score > 1 ? ' points' : ' point');
+    });
+    net.endGame(res);
+  }
+  function tickSim() {
+    if (arret || fini) return;
+    tick++;
+    if (host) {
+      commandes[0] = commandeLocale();
+      acteurs.forEach(function (a) { if (a.bot) commandes[a.id] = iaRobot(a); });
+      acteurs.forEach(function (a) {
+        var c = commandes[a.id] || {};
+        a.x = clamp(a.x + (c.x || 0) * VITESSE, 20, L - 20);
+        a.y = clamp(a.y + (c.y || 0) * VITESSE, 20, L - 20);
+        if (a.cool > 0) a.cool--;
+        if (c.a && a.cool <= 0) {
+          var angle = null, cible;
+          if (c.a === 'auto') { cible = plusProche(a); if (cible) angle = Math.atan2(cible.y - a.y, cible.x - a.x); }
+          else { angle = Math.atan2(c.a.y - a.y, c.a.x - a.x); }
+          if (angle !== null && isFinite(angle)) {
+            tirs.push({ id: ++seq, x: a.x, y: a.y, vx: Math.cos(angle) * VITESSE_TIR, vy: Math.sin(angle) * VITESSE_TIR, de: a.id, vie: 76 });
+            a.cool = a.bot ? CADENCE_ROBOT : CADENCE;
+            if (!a.bot) c.a = null;
+          }
+        }
+      });
+      tirs = tirs.filter(function (t) {
+        t.x += t.vx; t.y += t.vy; t.vie--;
+        var touche = null;
+        acteurs.forEach(function (a) {
+          if (!touche && a.id !== t.de && Math.abs(a.x - t.x) < 23 && Math.abs(a.y - t.y) < 23) touche = a;
+        });
+        if (touche) { var tireur = acteurs.get(t.de); if (tireur) tireur.score++; return false; }
+        return t.vie > 0 && t.x > -20 && t.y > -20 && t.x < L + 20 && t.y < L + 20;
+      });
+      restant--;
+      var j = [];
+      acteurs.forEach(function (a) { j.push({ i: a.id, x: Math.round(a.x), y: Math.round(a.y), s: a.score, b: a.bot ? 1 : 0 }); });
+      precedent = etat;
+      etat = { t: restant, j: j, p: tirs.map(function (t) { return { i: t.id, x: Math.round(t.x), y: Math.round(t.y), o: t.de }; }) };
+      instant = performance.now();
+      net.send('STATE', etat);
+      if (restant <= 0) terminer();
+    } else {
+      var cmd = commandeLocale(), cle = JSON.stringify(cmd), now = performance.now();
+      if (cle !== clesEnvoi || now - tempsEnvoi > 240) { clesEnvoi = cle; tempsEnvoi = now; net.send('INPUT', cmd); }
+    }
+  }
+  function recevoir(type, d, de) {
+    if (type === 'STATE' && !host) {
+      if (!d || !Array.isArray(d.j) || !Array.isArray(d.p)) return;
+      precedent = etat || d; etat = d; instant = performance.now();
+      return;
+    }
+    if (type === 'INPUT' && host && d && typeof de === 'number') {
+      var a = acteurs.get(de);
+      if (!a || a.bot) return;
+      var c = commandes[de] || (commandes[de] = { x: 0, y: 0, a: null });
+      c.x = clamp(+d.x || 0, -1, 1);
+      c.y = clamp(+d.y || 0, -1, 1);
+      c.a = aimValide(d.a);
+    }
+  }
+
+  /* ─────────── Rendu 60 i/s, avec interpolation de l'état reçu ─────────── */
+  function ancien(liste, id) {
+    for (var k = 0; k < liste.length; k++) if (liste[k].i === id) return liste[k];
+    return null;
+  }
+  function dessiner(now) {
+    if (arret || !ctx) return;
+    frame = requestAnimationFrame(dessiner);
+    var c = ctx, i, x, y, dx, dy, l;
+    c.clearRect(0, 0, L, L);
+    var fond = c.createLinearGradient(0, 0, L, L);
+    fond.addColorStop(0, '#0f1c36'); fond.addColorStop(.55, '#0c1730'); fond.addColorStop(1, '#0a1224');
+    c.fillStyle = fond; c.fillRect(0, 0, L, L);
+    var halo = c.createRadialGradient(360, 380, 20, 360, 380, 390);
+    halo.addColorStop(0, '#2a5caa2b'); halo.addColorStop(1, '#2a5caa00');
+    c.fillStyle = halo; c.fillRect(0, 0, L, L);
+    c.fillStyle = '#8fb6ff0e';
+    for (i = 0; i <= L; i += 45) { c.fillRect(i, 0, 1, L); c.fillRect(0, i, L, 1); }
+    c.strokeStyle = '#6ea1ff24'; c.lineWidth = 2; c.strokeRect(5, 5, L - 10, L - 10);
+
+    if (!etat) {
+      c.textAlign = 'center'; c.fillStyle = '#a9c1e2'; c.font = '600 19px system-ui,sans-serif';
+      c.fillText(host ? 'Préparation de l’arène…' : 'Connexion à la partie…', 360, 360);
+      return;
+    }
+
+    c.textAlign = 'center';
+    c.fillStyle = '#9db7dc'; c.font = '700 11px system-ui,sans-serif';
+    c.fillText('ARÈNE CARRÉE', 360, 27);
+    c.fillStyle = '#f4f8ff'; c.font = '800 23px system-ui,sans-serif';
+    c.fillText(Math.max(0, Math.ceil(etat.t / 20)) + ' s', 360, 54);
+    c.fillStyle = '#86a0c4'; c.font = '600 11px system-ui,sans-serif';
+    c.fillText('Premier au score · ' + DUREE + ' secondes', 360, 72);
+
+    var alpha = host ? 1 : clamp((now - instant) / 50, 0, 1);
+    var precedentJ = (precedent && precedent.j) || [];
+    var precedentP = (precedent && precedent.p) || [];
+
+    for (i = 0; i < etat.p.length; i++) {
+      var b = etat.p[i], ob = ancien(precedentP, b.i);
+      x = ob ? ob.x + (b.x - ob.x) * alpha : b.x;
+      y = ob ? ob.y + (b.y - ob.y) * alpha : b.y;
+      c.beginPath(); c.arc(x, y, 6.5, 0, Math.PI * 2);
+      c.fillStyle = (b.o >= 100) ? GRIS : COULEURS[b.o % COULEURS.length];
+      c.shadowColor = c.fillStyle; c.shadowBlur = 16; c.fill(); c.shadowBlur = 0;
+      c.beginPath(); c.arc(x - 2, y - 2, 2, 0, Math.PI * 2); c.fillStyle = '#ffffffd0'; c.fill();
+    }
+
+    for (i = 0; i < etat.j.length; i++) {
+      var a = etat.j[i], av = ancien(precedentJ, a.i);
+      x = av ? av.x + (a.x - av.x) * alpha : a.x;
+      y = av ? av.y + (a.y - av.y) * alpha : a.y;
+      var coul = a.b ? GRIS : COULEURS[a.i % COULEURS.length];
+      var estMoi = (a.i === moi && !a.b);
+      c.save(); c.translate(x, y);
+      c.fillStyle = '#02081466'; c.beginPath(); c.ellipse(0, 26, 20, 7, 0, 0, Math.PI * 2); c.fill();
+      c.shadowColor = coul; c.shadowBlur = estMoi ? 26 : 15;
+      c.fillStyle = coul; c.fillRect(-18, -18, 36, 36);
+      c.shadowBlur = 0;
+      c.fillStyle = '#ffffff2b'; c.fillRect(-18, -18, 36, 8);
+      c.fillStyle = '#061229'; c.fillRect(-11, -6, 6, 10); c.fillRect(5, -6, 6, 10);
+      c.fillStyle = '#ffffffd9'; c.fillRect(-10, -5, 2, 3); c.fillRect(6, -5, 2, 3);
+      c.lineWidth = estMoi ? 3 : 1.5; c.strokeStyle = estMoi ? '#ffffff' : '#ffffff59'; c.strokeRect(-18, -18, 36, 36);
+      c.textAlign = 'center';
+      c.font = '800 18px system-ui,sans-serif'; c.fillStyle = '#f7fbff'; c.fillText(String(a.s), 0, -28);
+      c.font = '600 11px system-ui,sans-serif'; c.fillStyle = '#bdd2ef'; c.fillText(nomDe(a.i, !!a.b), 0, 34);
+      c.restore();
+    }
+
+    if (stickId !== null) {
+      var st = pointeurs.get(stickId);
+      if (st) {
+        dx = st.x - st.x0; dy = st.y - st.y0; l = Math.hypot(dx, dy);
+        if (l > 55) { dx = dx / l * 55; dy = dy / l * 55; }
+        c.save();
+        c.beginPath(); c.arc(st.x0, st.y0, 56, 0, Math.PI * 2); c.fillStyle = '#ffffff10'; c.fill();
+        c.lineWidth = 2; c.strokeStyle = '#ffffff36'; c.stroke();
+        c.beginPath(); c.arc(st.x0 + dx, st.y0 + dy, 24, 0, Math.PI * 2); c.fillStyle = '#ffffff32'; c.fill();
+        c.lineWidth = 2; c.strokeStyle = '#ffffff96'; c.stroke();
+        c.restore();
+      }
+    }
+
+    c.textAlign = 'center'; c.font = '600 11px system-ui,sans-serif'; c.fillStyle = '#8ba4c666';
+    c.fillText('Glissez pour vous déplacer · Touchez pour tirer · Flèches et espace au clavier', 360, L - 14);
+  }
+
+  /* ─────────── Cycle de vie appelé par le studio ─────────── */
+  function ajusterEcran() {
+    if (!canvas || !racine) return;
+    var r = racine.getBoundingClientRect();
+    var cote = Math.max(170, Math.min(r.width - 18, r.height - 82));
+    canvas.style.width = cote + 'px';
+    canvas.style.height = cote + 'px';
+  }
+  function init(conteneur, apiReseau) {
+    net = apiReseau; racine = conteneur; host = !!net.isHost; moi = net.playerId || 0;
+    arret = false; fini = false; acteurs = new Map(); tirs = []; commandes = {}; etat = null; precedent = null;
+    instant = performance.now(); clavier = {}; pointeurs = new Map(); stickId = null; visee = null;
+    tick = 0; restant = DUREE * 20; seq = 0; clesEnvoi = ''; tempsEnvoi = 0;
+
+    canvas = document.createElement('canvas');
+    canvas.width = L; canvas.height = L;
+    canvas.style.cssText = 'display:block;touch-action:none;border-radius:16px;background:#0c1730;box-shadow:0 0 0 2px #3b5279,0 0 0 10px #1a2c471f,0 26px 70px #000a;';
+    racine.appendChild(canvas);
+    ctx = canvas.getContext('2d');
+
+    window.addEventListener('resize', ajusterEcran);
+    window.addEventListener('orientationchange', ajusterEcran);
+    window.addEventListener('keydown', surTouche);
+    window.addEventListener('keyup', surTouche);
+    canvas.addEventListener('pointerdown', surBas);
+    canvas.addEventListener('pointermove', surBouge);
+    canvas.addEventListener('pointerup', surTire);
+    canvas.addEventListener('pointercancel', surAnnule);
+    ajusterEcran();
+
+    if (host) {
+      var humains = (net.players || []).slice().sort(function (p, q) { return p.id - q.id; });
+      if (!humains.length) humains = [{ id: 0, hote: true }];
+      var robots = humains.length === 1 ? 2 : 0;          // robots uniquement en solo
+      var total = humains.length + robots;
+      humains.forEach(function (j, k) { ajouter(j.id, false, k, total); });
+      for (var b = 0; b < robots; b++) ajouter(100 + b, true, humains.length + b, total);
+      net.onRoster(function (joueurs) {
+        var presents = {};
+        joueurs.forEach(function (j) { presents[j.id] = true; });
+        var partis = [];
+        acteurs.forEach(function (a, id) { if (!a.bot && id !== 0 && !presents[id]) partis.push(id); });
+        partis.forEach(function (id) { acteurs.delete(id); delete commandes[id]; });
+      });
+    }
+    net.onReceive(recevoir);
+    sim = setInterval(tickSim, 50);
+    frame = requestAnimationFrame(dessiner);
+  }
+  function destroy() {
+    arret = true;
+    cancelAnimationFrame(frame);
+    clearInterval(sim);
+    window.removeEventListener('resize', ajusterEcran);
+    window.removeEventListener('orientationchange', ajusterEcran);
+    window.removeEventListener('keydown', surTouche);
+    window.removeEventListener('keyup', surTouche);
+    try { if (net) { net.onReceive(null); net.onRoster(null); } } catch (e) { /* ignore */ }
+    if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    canvas = null; ctx = null; net = null; racine = null; etat = null; precedent = null;
+    tirs = []; acteurs = new Map(); pointeurs = new Map(); clavier = {};
+  }
+
+  window.GamePlugin = {
+    nom: 'Arène Carrée',
+    description: 'Duel de carrés en temps réel : déplacez-vous, tirez sur vos adversaires et marquez le plus de points en 60 secondes. Robots inclus en solo.',
+    joueursMin: 1,
+    joueursMax: 8,
+    bandePassanteKbps: 128,
+    init: init,
+    destroy: destroy
+  };
+})();
+</script>
+
+<script type="text/markdown" id="kitSource">
+# KIT IA — CRÉER UN JEU POUR ARENA P2P STUDIO
+
+Tu écris un jeu qui sera collé dans **Arena P2P Studio**, une page web qui héberge des parties multijoueurs en pair-à-pair. Le studio gère déjà tout le réseau : salon, code à 4 lettres, connexions entre l'hôte et ses invités, classement, bouton « Retour au salon ». Toi, tu écris **uniquement la logique du jeu**.
+
+## 1. Ce que tu dois rendre
+
+- **Un seul fichier JavaScript** (pas de HTML, pas de balises de page, pas de bibliothèque externe).
+- Ce fichier définit un objet unique : `window.GamePlugin = { ... }`.
+- Tout le texte visible est **en français**.
+- Le jeu doit fonctionner de 1 à N joueurs (N = `joueursMax` que tu déclares), sur mobile en portrait comme sur ordinateur, au doigt comme au clavier.
+
+## 2. Le contrat exact
+
+```js
+window.GamePlugin = {
+  nom: "Nom du jeu",
+  description: "Une phrase de présentation (240 caractères maximum).",
+  joueursMin: 1,              // 2 si le jeu exige au moins un adversaire
+  joueursMax: 8,              // 1 à 16
+  bandePassanteKbps: 48,      // débit montant, en kilobits/s, consommé par invité (4 à 2000)
+  init(conteneur, net) { /* démarre le jeu et son rendu */ },
+  destroy() { /* arrête tout et nettoie */ }
+};
+```
+
+- `init(conteneur, net)` est appelé **sur chaque appareil** quand l'hôte lance la partie. `conteneur` est un élément HTML vide qui occupe tout l'écran.
+- `destroy()` est appelé quand on quitte la partie ou qu'elle se termine. Il doit être propre : **annuler `requestAnimationFrame`, `clearInterval`, `clearTimeout`, retirer les écouteurs `window` / `document` / `canvas` et vider tes éléments**. `init` peut ensuite être rappelé pour une nouvelle manche : repars d'un état neuf à chaque `init`.
+- Ne touche jamais au reste de la page : tout ton DOM doit être créé dans `conteneur`.
+
+## 3. L'API réseau `net` (le seul accès au réseau)
+
+| Membre | Rôle |
+|---|---|
+| `net.isHost` | `true` sur l'appareil qui héberge la partie, `false` chez les invités. |
+| `net.isSolo` | `true` si l'hôte joue sans invité. |
+| `net.isConnected` | `true` si au moins un invité est connecté (ou si le lien avec l'hôte est ouvert). |
+| `net.playerId` | `0` pour l'hôte, `1`, `2`… pour les invités. Sert à choisir couleur, équipe, place. |
+| `net.playerCount` | Nombre de joueurs actuellement dans la partie. |
+| `net.players` | Tableau `[{ id, hote }]` des joueurs. |
+| `net.settings` | `{ maxPlayers }` : la limite du salon choisie par l'hôte. |
+| `net.send(type, data)` | Étoile : **hôte → tous les invités** ; **invité → hôte uniquement**. `type` est une chaîne, `data` doit être sérialisable en JSON. |
+| `net.onReceive((type, data, de) => {})` | Reçoit les messages. `de` = `net.playerId` de l'expéditeur (`0` = hôte). Un seul écouteur : appelle-le dans `init`. |
+| `net.onRoster((joueurs) => {})` | Prévient quand un joueur quitte ou arrive (surtout utile côté hôte). |
+| `net.endGame(resultats)` | **Hôte uniquement.** Termine la partie pour tout le monde et affiche le classement. |
+| `net.returnToLobby()` | Quitte la partie pour tout le monde et revient au salon, sans fermer le salon. |
+
+Précisions importantes :
+
+- L'hôte **ne reçoit jamais ses propres messages**. Les invités **ne se parlent jamais entre eux** : tout passe par l'hôte.
+- `net.send` ne transporte que du JSON : nombres, chaînes, booléens, tableaux, objets simples, `null`. Pas de fonctions, pas de `Map`, pas de nœuds DOM, pas de `undefined`, pas de références circulaires.
+- `net.endGame` n'a de sens que sur l'hôte. Un invité qui l'appelle quitte simplement la partie.
+
+## 4. Règles d'or (à respecter absolument)
+
+1. **L'hôte est l'arbitre.** Lui seul simule la partie : positions, dégâts, scores, fin de partie. Les invités envoient leurs entrées (`INPUT`) et affichent l'état reçu (`STATE`). L'hôte diffuse l'état (`STATE`) à tout le monde.
+2. **Valide les entrées des invités** : type attendu, joueur connu (`de`), valeurs finies et bornées, cadence raisonnable. Un invité ne doit jamais pouvoir imposer un score ou une position.
+3. **N'écris jamais `net.send` en boucle rapide.** Envoie l'état à 10–20 Hz maximum (toutes les 50 à 100 ms). Dessine à 60 i/s avec `requestAnimationFrame`, mais ne diffuse pas à 60 Hz.
+4. **Sois économe.** `bandePassanteKbps` doit refléter honnêtement ce que tu envoies à chaque invité : 128 kb/s ≈ 16 ko/s ≈ 800 octets toutes les 50 ms. Utilise des clés courtes (`x`, `y`, `s`, `i`) et n'envoie que le nécessaire. Annonce une valeur plus élevée plutôt que de sous-estimer.
+5. **N'utilise pas de réseau toi-même** : pas de `fetch`, pas de WebSocket, pas de PeerJS, pas de chargement de script. Le studio fournit tout.
+6. **Interface** : canvas occupant au plus l'écran, adapté au mobile. Calcule les coordonnées des pointeurs avec `canvas.getBoundingClientRect()` et une arène logique fixe (ex. 600 × 600). Utilise les événements `pointerdown` / `pointermove` / `pointerup`, et le clavier sur ordinateur.
+7. **Réserve le coin supérieur droit** : environ 56 px de haut sur toute la largeur sont réservés au bouton « Retour au salon ». Ne place rien d'important dessous.
+8. **Pas de `alert`, `confirm`, `prompt`, pas de navigation**, pas de modification du titre de la page. Affiche tes messages à l'intérieur du canvas ou de `conteneur`.
+9. **Gère le solo** : `net.isSolo` et `playerCount === 1` sont normaux. Ajoute des robots ou une cible mobile pour que le jeu reste amusant seul.
+10. **Gère les départs** : si `net.onRoster` signale moins de joueurs, retire-les proprement de ta simulation. La partie continue avec ceux qui restent.
+11. **Messages d'état tolérants** : ignore les messages inconnus ou mal formés sans planter (`if (!data) return;`).
+12. **`destroy()` irréprochable** : aucun minuteur ni écouteur ne doit survivre. Sinon le jeu continue de tourner au-dessus du salon.
+
+## 5. Exemple complet et testable
+
+Le jeu ci-dessous respecte le contrat. Inspire-toi de sa structure (une IIFE, un état local à `init`, une fonction `stop` appelée par `destroy`).
+
+```js
+(function () {
+  'use strict';
+  var stop = null;
+
+  window.GamePlugin = {
+    nom: "Attrape-l'étoile",
+    description: "Touchez l'étoile avant vos adversaires. 45 secondes, jusqu'à 12 joueurs.",
+    joueursMin: 1, joueursMax: 12, bandePassanteKbps: 32,
+
+    init(zone, net) {
+      var L = 600, DUREE = 45, arret = false;
+      var COULEURS = ['#4a95ff', '#ff4d6d', '#22d39b', '#fbbf24', '#ab93ff', '#22d3ee'];
+      var canvas = document.createElement('canvas');
+      canvas.width = L; canvas.height = L;
+      canvas.style.cssText = 'display:block;width:min(92vw,calc(100dvh - 88px));aspect-ratio:1;touch-action:none;border-radius:16px;background:#0c1730;box-shadow:0 0 0 2px #35496c';
+      zone.appendChild(canvas);
+      var ctx = canvas.getContext('2d');
+
+      var etat = null, frame = 0, boucle = 0, tick = 0, restant = DUREE * 20, fini = false;
+      var cible = { x: 300, y: 300 }, prochaine = 30;
+      var scores = {}, dernier = {};
+
+      function nom(id) { return id === 0 ? 'Hôte' : 'Invité ' + id; }
+
+      function nouvelleCible() {
+        cible = { x: 70 + Math.random() * (L - 140), y: 70 + Math.random() * (L - 140) };
+        prochaine = tick + 30;                         // change de place toutes les 1,5 s
+      }
+
+      function publier() {                             // hôte → tous les invités
+        var c = {};
+        for (var id in scores) c[id] = scores[id];
+        etat = { t: restant, c: { x: Math.round(cible.x), y: Math.round(cible.y) }, s: c };
+        net.send('STATE', etat);
+      }
+
+      if (net.isHost) {
+        net.players.forEach(function (j) { scores[j.id] = 0; });
+        net.onRoster(function (joueurs) {              // un invité est parti
+          var gardes = {};
+          joueurs.forEach(function (j) { gardes[j.id] = scores[j.id] || 0; });
+          scores = gardes;
+        });
+        nouvelleCible(); publier();
+      }
+
+      function clic(joueur, x, y) {                    // l'hôte seul arbitre
+        if (!net.isHost || fini || !scores.hasOwnProperty(joueur)) return;
+        if (!(x >= 0 && x <= L && y >= 0 && y <= L)) return;        // position plausible
+        if (tick - (dernier[joueur] || -99) < 22) return;             // 1,1 s entre deux réussites
+        if (Math.hypot(x - cible.x, y - cible.y) > 62) return;        // rayon de la cible
+        scores[joueur]++; dernier[joueur] = tick;
+        nouvelleCible(); publier();
+      }
+
+      function evenement(e) {
+        if (arret) return;
+        e.preventDefault();
+        var r = canvas.getBoundingClientRect();
+        var x = (e.clientX - r.left) * L / r.width, y = (e.clientY - r.top) * L / r.height;
+        if (net.isHost) clic(0, x, y);
+        else if (net.isConnected) net.send('INPUT', { x: Math.round(x), y: Math.round(y) });
+      }
+      canvas.addEventListener('pointerdown', evenement);
+
+      net.onReceive(function (type, d, de) {
+        if (!net.isHost) {
+          if (type === 'STATE' && d && d.c) etat = d;
+        } else if (type === 'INPUT' && d && Number.isFinite(d.x) && Number.isFinite(d.y)) {
+          clic(de, d.x, d.y);
+        }
+      });
+
+      function simuler() {                             // 20 Hz
+        if (arret || !net.isHost || fini) return;
+        tick++; restant--;
+        if (tick >= prochaine) nouvelleCible();
+        if (restant > 0 && restant % 2 === 0) publier();             // état diffusé à 10 Hz
+        if (restant <= 0) {
+          fini = true;
+          var rangs = Object.keys(scores).map(function (id) { return { id: +id, s: scores[id] }; })
+            .sort(function (a, b) { return b.s - a.s || a.id - b.id; });
+          var res = {};
+          rangs.forEach(function (r, i) {
+            res[(i + 1) + (i === 0 ? 'er' : 'e') + ' — ' + nom(r.id)] = r.s + (r.s > 1 ? ' points' : ' point');
+          });
+          net.endGame(res);
+        }
+      }
+
+      function dessiner(now) {
+        if (arret) return;
+        frame = requestAnimationFrame(dessiner);
+        ctx.clearRect(0, 0, L, L);
+        ctx.fillStyle = '#0c1730'; ctx.fillRect(0, 0, L, L);
+        ctx.strokeStyle = '#ffffff12';
+        for (var g = 0; g <= L; g += 50) {
+          ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, L); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(L, g); ctx.stroke();
+        }
+        if (!etat) {
+          ctx.fillStyle = '#a9c1e2'; ctx.font = '600 20px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('En attente de l’hôte…', L / 2, L / 2);
+          return;
+        }
+        ctx.textAlign = 'center'; ctx.fillStyle = '#f2f7ff'; ctx.font = '800 26px system-ui,sans-serif';
+        ctx.fillText(Math.max(0, Math.ceil(etat.t / 20)) + ' s', L / 2, 44);
+        ctx.fillStyle = '#8ea6c8'; ctx.font = '600 14px system-ui,sans-serif';
+        ctx.fillText('Attrape-l’étoile', L / 2, 68);
+
+        var pulsation = 1 + Math.sin(now / 170) * 0.08;              // l'étoile-cible
+        ctx.save(); ctx.translate(etat.c.x, etat.c.y); ctx.scale(pulsation, pulsation);
+        ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 34; ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        for (var i = 0; i < 10; i++) {
+          var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 20 : 44;
+          if (i) ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); else ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.restore();
+
+        var liste = Object.keys(etat.s).map(function (id) { return { id: +id, s: etat.s[id] }; })
+          .sort(function (a, b) { return b.s - a.s || a.id - b.id; });
+        ctx.textAlign = 'left'; ctx.font = '600 15px system-ui,sans-serif';
+        liste.forEach(function (j, i) {
+          ctx.fillStyle = COULEURS[j.id % COULEURS.length];
+          ctx.fillRect(14, 112 + i * 26, 11, 11);
+          ctx.fillStyle = '#dbe8fb';
+          ctx.fillText(nom(j.id) + '  ·  ' + j.s + ' pt' + (j.s > 1 ? 's' : ''), 34, 123 + i * 26);
+        });
+        if (net.isHost) {
+          ctx.textAlign = 'right'; ctx.fillStyle = '#7288a9'; ctx.font = '600 12px system-ui,sans-serif';
+          ctx.fillText('Vous hébergez', L - 14, L - 14);
+        }
+      }
+
+      function taille() {
+        var cote = Math.max(180, Math.min(window.innerWidth - 20, window.innerHeight - 88));
+        canvas.style.width = cote + 'px'; canvas.style.height = cote + 'px';
+      }
+      window.addEventListener('resize', taille); taille();
+
+      boucle = setInterval(simuler, 50);
+      frame = requestAnimationFrame(dessiner);
+
+      stop = function () {
+        arret = true;
+        cancelAnimationFrame(frame); clearInterval(boucle);
+        window.removeEventListener('resize', taille);
+        canvas.remove();
+        try { net.onReceive(null); net.onRoster(null); } catch (e) { /* ignore */ }
+      };
+    },
+
+    destroy() { if (stop) stop(); stop = null; }
+  };
+})();
+```
+
+## 6. Liste de contrôle avant de rendre ton jeu
+
+- [ ] Un seul bloc de code JavaScript, sans HTML autour.
+- [ ] `window.GamePlugin` contient `nom`, `description`, `joueursMin`, `joueursMax`, `bandePassanteKbps`, `init`, `destroy`.
+- [ ] L'hôte simule et diffuse (`STATE`) ; les invités envoient leurs entrées (`INPUT`) et valident tout côté hôte.
+- [ ] Aucun message de jeu envoyé à plus de 20 Hz ; données JSON uniquement ; clés courtes.
+- [ ] Le jeu fonctionne à 1 joueur (solo, avec robots ou cible) et à `joueursMax` joueurs (couleurs et places réparties par `playerId`).
+- [ ] Tous les textes sont en français, rien d'important dans les 56 px en haut à droite.
+- [ ] `destroy()` supprime minuteurs, écouteurs et éléments créés ; `init()` repart d'un état neuf.
+- [ ] Aucun `alert`, `confirm`, `fetch`, `WebSocket`, ni accès au réseau ou au reste de la page.
+- [ ] Testé mentalement : partie solo, arrivée d'un invité, invité qui quitte, fin de partie, retour au salon puis nouvelle manche.
+
+## 7. Comment le professeur teste ton jeu
+
+1. Il ouvre **Arena P2P Studio** et colle ton fichier dans « Ajouter un jeu ».
+2. Il clique sur « Tester en solo », puis sur « Créer le salon » pour inviter des amis.
+3. Chaque ami colle **le même fichier** dans son studio, choisit le jeu et saisit le code à 4 lettres.
+4. L'hôte choisit le nombre de joueurs maximum (selon la capacité de sa connexion) et lance la partie.
+
+Rends uniquement le code du jeu, prêt à être collé.
+</script>
+
+<script>
+'use strict';
+// Copie intégrale de la page, capturée avant que le studio ne modifie le DOM :
+// elle sert au bouton « Télécharger le studio » (page autonome, serveur inclus).
+const SOURCE_STUDIO = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+/* ═══════════════════════════════════════════════════════════════════════════
+   ARENA P2P STUDIO — bibliothèque de jeux + moteur de salon universel
+   ---------------------------------------------------------------------------
+   · Chaque jeu est un fichier JS qui définit window.GamePlugin
+     (voir #kitSource et #jeuDemoSource pour le contrat et un exemple complet).
+   · L'hôte est le serveur : son navigateur simule, arbitre et diffuse l'état
+     aux invités via PeerJS (étoile : hôte ↔ invités, jamais invité ↔ invité).
+   · Le studio fournit aux jeux une API stable : window.ArenaNet.
+   · Aucun compte, aucun serveur à louer : tout tient dans cette page.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const $ = (id) => document.getElementById(id);
+const MAX_JOUEURS = 16;                       // plafond technique d'un salon
+const CLE_STOCKAGE = 'arena-p2p-studio-v1';
+const PALETTE = ['#3d8bff', '#ff4d6d', '#22d39b', '#fbbf24', '#ab93ff', '#22d3ee', '#fb923c', '#f472b6', '#84cc16', '#e879f9', '#38bdf8', '#fb7185'];
+const CONFIG_STUN = { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' },        // les vrais serveurs STUN de Google
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' }
+] };
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ─────────────── État général du studio ─────────────── */
+function reseauVide() {
+  return { code: '', host: false, solo: false, peer: null, liens: new Map(), lienHote: null, moi: 0, joueurs: [],
+    reglages: { maxPlayers: 2 }, pingHote: null, minuterie: null, listener: null, rosterListener: null, refus: '' };
+}
+const S = {
+  jeux: [],          // bibliothèque (objets complets, avec leur plugin évalué)
+  jeu: null,         // jeu sélectionné pour le salon en cours / la préparation
+  vue: 'jeux',
+  phase: 'accueil',  // accueil | prepa | salon | jeu | resultats
+  mesure: null,      // dernier test de connexion { etat, latence, montantMbps, descendantMbps, reco }
+  test: null,        // jeton du test en cours
+  maxSouhaite: null, // nombre de joueurs demandé pour le salon
+  capaciteAcceptee: 0,
+  connexionEnCours: false,
+  reseau: reseauVide()
+};
+
+/* ─────────────── Notifications ─────────────── */
+let minuteurToast = 0;
+function toast(texte) {
+  const t = $('toast');
+  t.textContent = texte; t.hidden = false;
+  clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(() => { t.hidden = true; }, 4600);
+}
+
+/* ─────────────── Bibliothèque : évaluation, signature, stockage ─────────────── */
+function signature(source) {
+  const s = String(source).replace(/\r\n?/g, '\n').trim();
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0') + '-' + s.length.toString(36);
+}
+
+// Évalue le code du jeu dans une fonction, récupère window.GamePlugin puis remet
+// le global en place. Seul le code de l'utilisateur est exécuté ici.
+function evaluerPlugin(source) {
+  const avant = window.GamePlugin;
+  let plugin;
+  try { plugin = new Function(source + '\n;return window.GamePlugin;')(); }
+  finally { window.GamePlugin = avant; }
+  if (!plugin || typeof plugin !== 'object' || typeof plugin.init !== 'function') {
+    throw new Error("Le code doit définir window.GamePlugin = { init(conteneur, net) {…}, destroy() {…} }.");
+  }
+  return plugin;
+}
+
+// Si l'utilisateur colle une page HTML complète, on en extrait l'objet assigné à
+// window.GamePlugin (chaînes et commentaires ignorés). Sinon le JS est utilisé tel quel.
+function extrairePluginHTML(source) {
+  const re = /window\s*\.\s*GamePlugin\s*=/g;
+  let m, apres = -1;
+  while ((m = re.exec(source))) apres = m.index + m[0].length;
+  if (apres < 0) throw new Error("Aucune affectation « window.GamePlugin = {…} » n’a été trouvée dans ce HTML.");
+  const debut = source.indexOf('{', apres);
+  if (debut < 0) throw new Error("Le HTML mentionne window.GamePlugin mais aucun objet {…} n’a été trouvé.");
+  let prof = 0, i = debut, quote = null;
+  while (i < source.length) {
+    const c = source[i], n = source[i + 1];
+    if (quote) {
+      if (c === '\\') { i += 2; continue; }
+      if (c === quote) quote = null;
+      i++; continue;
+    }
+    if (c === '/' && n === '/') { const j = source.indexOf('\n', i); i = j < 0 ? source.length : j; continue; }
+    if (c === '/' && n === '*') { const j = source.indexOf('*/', i + 2); i = j < 0 ? source.length : j + 2; continue; }
+    if (c === '"' || c === "'" || c === '`') { quote = c; i++; continue; }
+    if (c === '{') prof++;
+    else if (c === '}') { prof--; if (prof === 0) return 'window.GamePlugin = ' + source.slice(debut, i + 1) + ';\n'; }
+    i++;
+  }
+  throw new Error('L’objet window.GamePlugin semble incomplet : accolade fermante introuvable.');
+}
+
+function preparerSource(brut) {
+  const src = String(brut || '').replace(/^\uFEFF/, '').trim();
+  if (!src) throw new Error('Le code est vide : collez le fichier JavaScript du jeu.');
+  if (/<script[\s>]/i.test(src) || /^\s*</.test(src)) {
+    const extrait = extrairePluginHTML(src);
+    return { source: extrait, plugin: evaluerPlugin(extrait) };
+  }
+  try { return { source: src, plugin: evaluerPlugin(src) }; }
+  catch (err) {
+    if (/GamePlugin/.test(src) && /[<>]/.test(src)) {
+      try { const extrait = extrairePluginHTML(src); return { source: extrait, plugin: evaluerPlugin(extrait) }; } catch (e2) { /* on garde err */ }
+    }
+    throw err;
+  }
+}
+
+function normaliserJeu(plugin, source, meta) {
+  meta = meta || {};
+  const nom = String(meta.nom || plugin.nom || 'Jeu sans nom').trim().slice(0, 50) || 'Jeu sans nom';
+  let jmin = Math.round(Number(plugin.joueursMin)); if (!Number.isFinite(jmin)) jmin = 1;
+  jmin = clamp(jmin, 1, MAX_JOUEURS);
+  let jmax = Math.round(Number(plugin.joueursMax)); if (!Number.isFinite(jmax)) jmax = 8;
+  jmax = clamp(jmax, jmin, MAX_JOUEURS);
+  let kbps = Math.round(Number(plugin.bandePassanteKbps)); if (!Number.isFinite(kbps)) kbps = 64;
+  kbps = clamp(kbps, 4, 2000);
+  if (typeof plugin.destroy !== 'function') plugin.destroy = () => {};
+  return {
+    id: meta.id || ('jeu-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6)),
+    sig: signature(source), nom,
+    description: String(plugin.description || 'Jeu importé dans le studio.').slice(0, 240),
+    source, integre: !!meta.integre, cree: meta.cree || Date.now(), joue: meta.joue || null,
+    joueursMin: jmin, joueursMax: jmax, bandePassanteKbps: kbps, plugin
+  };
+}
+
+function sauvegarder() {
+  try {
+    localStorage.setItem(CLE_STOCKAGE, JSON.stringify({
+      v: 1,
+      demoJoue: (S.jeux.find((j) => j.integre) || {}).joue || null,
+      jeux: S.jeux.filter((j) => !j.integre).map((j) => ({ id: j.id, nom: j.nom, description: j.description, source: j.source, cree: j.cree, joue: j.joue }))
+    }));
+  } catch (e) { toast('Stockage local indisponible : les jeux importés ne seront pas conservés.'); }
+}
+
+function chargerJeux() {
+  let stock = { jeux: [] };
+  try { stock = JSON.parse(localStorage.getItem(CLE_STOCKAGE) || '{}') || { jeux: [] }; } catch (e) { stock = { jeux: [] }; }
+  const sourceDemo = $('jeuDemoSource').textContent.trim();
+  let ignores = 0;
+  try {
+    S.jeux = [normaliserJeu(evaluerPlugin(sourceDemo), sourceDemo, { id: 'demo-arene', integre: true, cree: 1, joue: stock.demoJoue ? Number(stock.demoJoue) : null })];
+  } catch (e) { console.error('Démo indisponible :', e); S.jeux = []; }
+  (Array.isArray(stock.jeux) ? stock.jeux : []).forEach((j) => {
+    try {
+      if (!j || typeof j.source !== 'string') return;
+      const source = j.source.trim();
+      S.jeux.push(normaliserJeu(evaluerPlugin(source), source, { id: j.id || undefined, nom: j.nom, cree: Number(j.cree) || Date.now(), joue: j.joue ? Number(j.joue) : null }));
+    } catch (e) { ignores++; console.warn('Jeu enregistré ignoré :', j && j.nom, e); }
+  });
+  if (ignores) toast(ignores + ' jeu(x) enregistré(s) n’ont pas pu être rechargés.');
+}
+
+/* ─────────────── Affichage de la bibliothèque ─────────────── */
+function depuis(t) {
+  const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+  if (s < 60) return 'à l’instant';
+  if (s < 3600) return 'il y a ' + Math.floor(s / 60) + ' min';
+  if (s < 86400) return 'il y a ' + Math.floor(s / 3600) + ' h';
+  if (s < 7 * 86400) return 'il y a ' + Math.floor(s / 86400) + ' j';
+  return 'le ' + new Date(t).toLocaleDateString('fr-FR');
+}
+
+function rendreGrille() {
+  const jeux = S.jeux.slice().sort((a, b) => (b.joue || b.cree || 0) - (a.joue || a.cree || 0));
+  const cartes = jeux.map((j, i) => {
+    const initiale = (j.nom.trim()[0] || 'J').toUpperCase();
+    const multi = j.joueursMax >= 2;
+    return `<article class="carte">
+      <div class="carte-haut">
+        <div class="vignette" style="--c:${PALETTE[i % PALETTE.length]}" aria-hidden="true">${esc(initiale)}</div>
+        <div class="etiquettes">${j.integre ? '<span class="etiquette demo">Démo intégrée</span>' : ''}<span class="etiquette${j.integre ? '' : ' neutre'}">${multi ? j.joueursMin + '–' + j.joueursMax + ' joueurs' : 'Solo'}</span></div>
+      </div>
+      <h3>${esc(j.nom)}</h3>
+      <p class="desc">${esc(j.description)}</p>
+      <div class="carte-meta">${j.joue ? 'Dernière partie ' + depuis(j.joue) : 'Jamais joué'} · ${j.bandePassanteKbps} kb/s par invité</div>
+      <div class="carte-actions">
+        <button type="button" class="btn primaire petit" data-action="heberger" data-id="${esc(j.id)}" ${multi ? '' : 'disabled'}>Héberger</button>
+        <button type="button" class="btn fantome petit" data-action="solo" data-id="${esc(j.id)}">Tester en solo</button>
+        <button type="button" class="btn icone" data-action="exporter" data-id="${esc(j.id)}" title="Télécharger le code du jeu" aria-label="Télécharger le code de ${esc(j.nom)}">⬇</button>
+        ${j.integre ? '' : `<button type="button" class="btn icone danger" data-action="supprimer" data-id="${esc(j.id)}" title="Supprimer ce jeu" aria-label="Supprimer ${esc(j.nom)}">✕</button>`}
+      </div>
+    </article>`;
+  }).join('');
+  $('grilleJeux').innerHTML = cartes + `<button type="button" class="carte-ajout" data-action="ajouter"><span aria-hidden="true">＋</span><b>Ajouter un jeu</b><small>Collez le code d’un jeu compatible</small></button>`;
+  // Menu d'accès rapide : les jeux les plus récents en premier.
+  const select = $('choixRecent');
+  if (select) {
+    select.innerHTML = '<option value="">Choisir un jeu récent…</option>' + jeux.map((j) =>
+      `<option value="${esc(j.id)}">${esc(j.nom)}${j.joue ? ' · joué ' + depuis(j.joue) : ' · jamais joué'}</option>`).join('');
+  }
+}
+
+function majBadge() {
+  const r = S.reseau, b = $('badgeReseau');
+  if (r.peer && !r.solo) { b.textContent = (r.host ? 'Hôte · ' : 'Invité · ') + r.code; b.classList.add('actif'); }
+  else { const n = S.jeux.length; b.textContent = n + ' jeu' + (n > 1 ? 'x' : ''); b.classList.remove('actif'); }
+}
+
+/* ─────────────── Navigation entre les vues ─────────────── */
+const VUES = { jeux: 'vueJeux', importer: 'vueImporter', salon: 'vueSalon', lobby: 'vueLobby' };
+function afficherVue(nom) {
+  S.vue = nom;
+  Object.keys(VUES).forEach((k) => $(VUES[k]).classList.toggle('hidden', k !== nom));
+  const zone = $('vueJeu');
+  if (nom === 'jeu') { zone.classList.add('actif'); zone.setAttribute('aria-hidden', 'false'); }
+  else { zone.classList.remove('actif'); zone.setAttribute('aria-hidden', 'true'); window.scrollTo({ top: 0, behavior: 'auto' }); }
+  majBadge();
+}
+
+function retourAccueil() {
+  if (S.phase === 'jeu' || S.phase === 'resultats') return;
+  S.test = null; S.connexionEnCours = false;
+  if (S.reseau.peer || S.reseau.lienHote || S.reseau.liens.size || S.reseau.solo) reinitialiserReseau();
+  S.phase = 'accueil'; S.jeu = null; S.mesure = null;
+  afficherVue('jeux'); rendreGrille();
+}
+
+function collecterErreur(msg) {
+  S.erreurConnexion = msg; S.connexionEnCours = false;
+  const e = $('erreurConnexion');
+  if (S.vue === 'salon') { e.textContent = msg; e.hidden = false; rendrePrepa(); rendreErreurApresRendu(msg); }
+  majBoutonsPrepa();
+}
+function rendreErreurApresRendu(msg) { const e = $('erreurConnexion'); e.textContent = msg; e.hidden = false; }
+
+/* ─────────────── Import d'un jeu ─────────────── */
+function slug(s) {
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'jeu';
+}
+function telecharger(nom, contenu, type) {
+  const blob = new Blob([contenu], { type: (type || 'text/plain') + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nom; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function contenuKit() { return $('kitSource').textContent.trim() + '\n'; }
+function telechargerKit() {
+  telecharger('kit-ia-arena-p2p.md', contenuKit(), 'text/markdown');
+  toast('Kit IA téléchargé : donnez-le à votre IA, elle produira le fichier .js du jeu.');
+}
+async function copierTexte(texte) {
+  try { await navigator.clipboard.writeText(texte); return true; } catch (e) { return false; }
+}
+
+function enregistrerImport(e) {
+  e.preventDefault();
+  const erreur = $('erreurImport');
+  erreur.hidden = true; erreur.textContent = '';
+  try {
+    const { source, plugin } = preparerSource($('champSource').value);
+    const nomSaisi = $('champNom').value.trim();
+    const jeu = normaliserJeu(plugin, source, { nom: nomSaisi || plugin.nom });
+    const deja = S.jeux.find((j) => j.sig === jeu.sig);
+    if (deja) {
+      toast('Ce jeu est déjà dans votre bibliothèque : « ' + deja.nom + ' ».');
+      $('champSource').value = ''; $('champNom').value = '';
+      ouvrirPrepa(deja); return;
+    }
+    S.jeux.push(jeu); sauvegarder(); rendreGrille(); majBadge();
+    $('champSource').value = ''; $('champNom').value = '';
+    toast('« ' + jeu.nom + ' » est prêt : testez-le en solo ou hébergez un salon.');
+    ouvrirPrepa(jeu);
+  } catch (err) {
+    let msg = String((err && err.message) || err);
+    if (err instanceof SyntaxError) msg = 'Erreur de syntaxe JavaScript : ' + msg;
+    erreur.textContent = msg; erreur.hidden = false;
+  }
+}
+
+/* ─────────────── Préparation du salon : test de connexion ─────────────── */
+function aleatoire(n) {
+  const a = new Uint8Array(n);
+  for (let i = 0; i < n; i += 65536) crypto.getRandomValues(a.subarray(i, Math.min(n, i + 65536)));
+  return a;
+}
+
+// Test léger vers les points d'accès publics de Cloudflare (CORS ouvert) :
+// 3 petits aller-retours pour la latence, 1,5 Mo en réception, 512 ko en envoi.
+// En cas d'échec, on garde ce qui a été mesuré et on le dit clairement à l'écran.
+async function mesurerConnexion() {
+  const res = { latence: null, montantMbps: null, descendantMbps: null, echec: '' };
+  if (!navigator.onLine) { res.echec = 'Appareil hors ligne'; return res; }
+  const ctrl = new AbortController();
+  const coupe = setTimeout(() => ctrl.abort(), 13000);
+  try {
+    const pings = [];
+    for (let i = 0; i < 3; i++) {
+      const t = performance.now();
+      const r = await fetch('https://speed.cloudflare.com/__down?bytes=0&r=' + Math.random(), { cache: 'no-store', signal: ctrl.signal });
+      if (!r.ok) throw new Error('test refusé');
+      await r.arrayBuffer();
+      pings.push(performance.now() - t);
+    }
+    pings.sort((a, b) => a - b);
+    res.latence = Math.round(pings[1]);
+
+    const t0 = performance.now();
+    const rd = await fetch('https://speed.cloudflare.com/__down?bytes=1500000&r=' + Math.random(), { cache: 'no-store', signal: ctrl.signal });
+    if (!rd.ok) throw new Error('test refusé');
+    const buf = await rd.arrayBuffer();
+    res.descendantMbps = (buf.byteLength * 8 / 1e6) / Math.max(0.001, (performance.now() - t0) / 1000);
+
+    const corps = new Blob([aleatoire(512 * 1024)], { type: 'application/octet-stream' });
+    const t1 = performance.now();
+    const ru = await fetch('https://speed.cloudflare.com/__up?r=' + Math.random(), { method: 'POST', body: corps, cache: 'no-store', signal: ctrl.signal });
+    if (!ru.ok) throw new Error('envoi refusé');
+    await ru.arrayBuffer().catch(() => {});
+    res.montantMbps = (corps.size * 8 / 1e6) / Math.max(0.001, (performance.now() - t1) / 1000);
+  } catch (e) {
+    res.echec = (e && e.name === 'AbortError') ? 'Délai dépassé' : 'Test indisponible';
+  }
+  clearTimeout(coupe);
+  return res;
+}
+
+// Capacité conseillée = débit montant utile ÷ débit par invité.
+// 35 % de marge de sécurité ; la latence réduit encore la capacité si elle est élevée.
+function capaciteRecommandee(jeu, m) {
+  const kbps = jeu.bandePassanteKbps;
+  let debit = m.montantMbps, source = 'mesure';
+  if (debit == null && m.descendantMbps != null) { debit = m.descendantMbps * 0.3; source = 'estimation'; }
+  if (debit == null) return { n: Math.min(2, jeu.joueursMax), source: 'inconnue', detail: 'Test de débit indisponible' + (m.echec ? ' (' + m.echec + ')' : '') + ' : capacité fixée à 2 joueurs par prudence.' };
+  const brut = debit * 1000 * 0.65 / kbps;
+  let coef = 1, noteLatence = '';
+  if (m.latence != null && m.latence > 250) { coef = 0.6; noteLatence = ' × 0,6 (latence élevée)'; }
+  else if (m.latence != null && m.latence > 120) { coef = 0.8; noteLatence = ' × 0,8 (latence)'; }
+  const n = Math.max(1, Math.min(jeu.joueursMax, MAX_JOUEURS, Math.floor(brut * coef)));
+  let detail = (source === 'mesure' ? 'Débit montant mesuré' : 'Débit montant estimé') + ' : ' + debit.toFixed(1).replace('.', ',') + ' Mb/s';
+  detail += ' × 0,65 de marge ÷ ' + kbps + ' kb/s par invité = ' + Math.floor(brut) + ' joueurs' + noteLatence;
+  if (n >= jeu.joueursMax) detail += ' → plafonné au maximum du jeu (' + jeu.joueursMax + ').'; else detail += '.';
+  return { n, source, detail };
+}
+
+function rendreTest() {
+  const zone = $('resultatsTest');
+  const m = S.mesure;
+  if (!m || m.etat === 'en_cours') {
+    zone.innerHTML = '<div class="chargement-ligne"><span class="rond"></span><span>Analyse de votre connexion… latence, débit montant, puis capacité d’accueil.</span></div>';
+    return;
+  }
+  const r = m.reco;
+  const ping = m.latence != null ? Math.round(m.latence) : null;
+  const estime = m.montantMbps == null && m.descendantMbps != null;
+  const montant = m.montantMbps != null ? m.montantMbps : (estime ? m.descendantMbps * 0.3 : null);
+  zone.innerHTML = `<div class="mesures">
+      <div class="mesure"><small>Latence</small><b>${ping == null ? '—' : ping}<i>ms</i></b></div>
+      <div class="mesure"><small>Débit montant${estime ? ' <em>(estimé)</em>' : ''}</small><b>${montant == null ? '—' : montant.toFixed(1).replace('.', ',')}<i>Mb/s</i></b></div>
+      <div class="mesure reco"><small>Capacité conseillée</small><b>${r.n}<i>joueur${r.n > 1 ? 's' : ''}</i></b></div>
+    </div><p class="detail-test">${esc(r.detail)}</p>`;
+}
+
+async function lancerTest(jeu) {
+  if (S.test) return;
+  const jeton = { jeu };
+  S.test = jeton;
+  S.mesure = { etat: 'en_cours', jeuSig: jeu.sig };
+  rendreTest(); rendreControlesPrepa(); majBoutonsPrepa();
+  const brut = await mesurerConnexion();
+  if (S.test !== jeton) return;                     // test abandonné ou remplacé
+  S.test = null;
+  if (S.jeu !== jeu || S.phase !== 'prepa') { S.mesure = null; return; }
+  const reco = capaciteRecommandee(jeu, brut);
+  S.mesure = Object.assign({ etat: 'ok', jeuSig: jeu.sig, reco }, brut);
+  S.capaciteAcceptee = reco.n;
+  if (jeu.joueursMax >= 2) {
+    const plancher = Math.max(2, Math.min(jeu.joueursMin, jeu.joueursMax));
+    S.maxSouhaite = clamp(reco.n, plancher, jeu.joueursMax);
+  } else { S.maxSouhaite = 1; }
+  rendreTest(); rendreControlesPrepa(); majBoutonsPrepa();
+}
+
+function rendreControlesPrepa() {
+  const jeu = S.jeu; if (!jeu) return;
+  const aide = $('aideCapacite');
+  if (jeu.joueursMax < 2) {
+    $('valeurMax').textContent = '—';
+    $('btnMaxMoins').disabled = true; $('btnMaxPlus').disabled = true;
+    aide.textContent = 'Jeu solo uniquement : aucun salon à héberger.'; aide.style.color = '';
+    return;
+  }
+  const mini = Math.max(2, Math.min(jeu.joueursMin, jeu.joueursMax));
+  const pret = !!(S.mesure && S.mesure.etat === 'ok');
+  const reco = pret ? S.mesure.reco.n : null;
+  const max = jeu.joueursMax;
+  const valeur = pret && S.maxSouhaite != null ? S.maxSouhaite : null;
+  $('valeurMax').textContent = valeur == null ? '…' : valeur;
+  $('btnMaxMoins').disabled = !pret || S.connexionEnCours || valeur == null || valeur <= mini;
+  $('btnMaxPlus').disabled = !pret || S.connexionEnCours || valeur == null || valeur >= max;
+  if (!pret) { aide.textContent = 'Test de connexion en cours…'; aide.style.color = ''; return; }
+  const depasse = valeur > reco;
+  let texte = 'Capacité conseillée : ' + reco + ' joueur' + (reco > 1 ? 's' : '') + ' pour ce jeu.';
+  if (mini > reco) texte += ' Le jeu demande au moins ' + mini + ' joueurs : vous devrez confirmer que vous acceptez plus de joueurs.';
+  else if (depasse) texte += ' Vous avez accepté plus de joueurs que conseillé.';
+  else texte += ' Au-delà, une confirmation vous sera demandée.';
+  aide.textContent = texte; aide.style.color = depasse ? '#ffd489' : '';
+}
+
+function majBoutonsPrepa() {
+  const jeu = S.jeu; if (!jeu) return;
+  const multi = jeu.joueursMax >= 2;
+  const pret = !!(S.mesure && S.mesure.etat === 'ok');
+  const occupe = S.connexionEnCours || S.phase !== 'prepa';
+  $('btnCreerSalon').disabled = !multi || !pret || occupe;
+  $('btnCreerSalon').textContent = pret ? 'Créer le salon' : 'Test de connexion…';
+  $('btnRejoindreSalon').disabled = !multi || occupe;
+  $('champCode').disabled = !multi || occupe;
+  $('btnSolo').disabled = occupe;
+  $('btnRefaireTest').disabled = !!S.test || occupe;
+  $('btnRefaireTest').textContent = S.test ? 'Test en cours…' : 'Refaire le test';
+  const erreur = $('erreurConnexion');
+  if (!multi) { erreur.hidden = true; erreur.textContent = ''; }
+}
+
+function rendrePrepa() {
+  const jeu = S.jeu; if (!jeu) return;
+  $('salonType').textContent = 'Héberger un jeu';
+  $('salonNom').textContent = jeu.nom;
+  $('salonDesc').textContent = jeu.description;
+  const multi = jeu.joueursMax >= 2;
+  $('salonTags').innerHTML = `<span class="etiquette">${multi ? jeu.joueursMin + '–' + jeu.joueursMax + ' joueurs' : 'Solo'}</span><span class="etiquette neutre">${jeu.bandePassanteKbps} kb/s par invité</span><span class="etiquette${jeu.integre ? ' demo' : ' neutre'}">${jeu.integre ? 'Démo intégrée' : 'Jeu importé'}</span>`;
+  $('blocMulti').classList.toggle('hidden', !multi);
+  $('noteSolo').classList.toggle('hidden', multi);
+  $('btnSolo').textContent = multi ? '▶ Tester le jeu en solo' : '▶ Lancer le jeu en solo';
+  // Un jeu strictement solo n'a besoin ni du test de débit ni du panneau de capacité.
+  $('resultatsTest').closest('.panneau').classList.toggle('hidden', !multi);
+  $('formRejoindre').closest('.panneau').style.gridColumn = multi ? '' : '1 / -1';
+  const e = $('erreurConnexion');
+  if (S.erreurConnexion) { e.textContent = S.erreurConnexion; e.hidden = false; } else { e.hidden = true; e.textContent = ''; }
+  rendreTest(); rendreControlesPrepa(); majBoutonsPrepa();
+}
+
+function ouvrirPrepa(jeu) {
+  if (S.phase === 'jeu' || S.phase === 'resultats' || S.connexionEnCours) return;
+  if (!jeu || !jeu.plugin) { toast('Ce jeu n’est pas disponible.'); return; }
+  S.test = null;
+  S.erreurConnexion = '';
+  if (S.jeu !== jeu || !S.mesure || S.mesure.jeuSig !== jeu.sig) S.mesure = null;
+  S.jeu = jeu; S.phase = 'prepa'; S.maxSouhaite = null; S.capaciteAcceptee = 0;
+  if (S.reseau.peer || S.reseau.lienHote) reinitialiserReseau();
+  afficherVue('salon'); rendrePrepa();
+  if (jeu.joueursMax >= 2) {
+    if (!S.mesure || S.mesure.etat !== 'ok') lancerTest(jeu);
+    else {
+      S.capaciteAcceptee = S.mesure.reco.n;
+      S.maxSouhaite = clamp(S.mesure.reco.n, Math.max(2, Math.min(jeu.joueursMin, jeu.joueursMax)), jeu.joueursMax);
+      rendreControlesPrepa();
+    }
+  }
+}
+
+async function changerMaxPrepa(delta) {
+  const jeu = S.jeu;
+  if (!jeu || jeu.joueursMax < 2 || !S.mesure || S.mesure.etat !== 'ok' || S.connexionEnCours || S.test) return;
+  const reco = S.mesure.reco.n, min = Math.max(2, Math.min(jeu.joueursMin, jeu.joueursMax)), max = jeu.joueursMax;
+  const base = S.maxSouhaite == null ? reco : S.maxSouhaite;
+  const cible = clamp(base + delta, min, max);
+  if (cible === S.maxSouhaite) return;
+  const seuil = Math.max(reco, S.capaciteAcceptee || 0);
+  if (cible > seuil) {
+    const ok = await confirmerCapacite(cible, reco, jeu.nom);
+    if (!ok) return;
+    S.capaciteAcceptee = cible;
+  }
+  S.maxSouhaite = cible;
+  rendreControlesPrepa();
+}
+
+// Page de confirmation demandée avant d'accepter plus de joueurs que la capacité calculée.
+function confirmerCapacite(n, reco, nomJeu) {
+  return new Promise((resolve) => {
+    const dlg = $('dlgCapacite');
+    if (dlg.open) { resolve(false); return; }
+    $('texteCapacite').innerHTML = 'Votre connexion permet d’accueillir environ <b>' + reco + ' joueur' + (reco > 1 ? 's' : '') + '</b> pour « ' + esc(nomJeu) + ' » sans ralentissement notable.<br><br>'
+      + 'Vous demandez <b>' + n + ' joueur' + (n > 1 ? 's' : '') + '</b>. Au-delà de cette capacité, votre débit montant sera partagé entre davantage de connexions : des ralentissements, des tirs en retard ou des déconnexions sont possibles pour tout le monde.';
+    $('btnRefuserCapacite').textContent = 'Rester à ' + reco + ' joueur' + (reco > 1 ? 's' : '');
+    $('btnAccepterCapacite').textContent = 'Accepter plus de joueurs quand même';
+    let choix = false;
+    $('btnAccepterCapacite').onclick = () => { choix = true; dlg.close('ok'); };
+    $('btnRefuserCapacite').onclick = () => { choix = false; dlg.close('non'); };
+    dlg.addEventListener('close', () => resolve(choix), { once: true });
+    dlg.showModal();
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MOTEUR RÉSEAU — hôte = serveur, topologie en étoile (PeerJS)
+   L'hôte détient l'autorité ; les invités ne parlent qu'à lui.
+   Trame de jeu : { t: type, d: données, de: playerId }   (JSON uniquement)
+   Trame de service : { type: 'PING' | 'PONG' | 'HELLO' | 'BIENVENUE' | … }
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+let jeuMonte = false;          // un plugin est-il actuellement monté dans #gameContainer ?
+let retourEnCours = false;     // fermeture programmée du tableau des scores (anti double retour)
+
+/* ─────────────── API universelle fournie aux jeux (window.ArenaNet) ─────────────── */
+const api = {
+  get isHost() { return S.reseau.host; },
+  get isSolo() { return S.reseau.solo; },
+  get isConnected() {
+    const r = S.reseau;
+    if (r.solo) return false;
+    return r.host ? r.liens.size > 0 : !!(r.lienHote && r.lienHote.open);
+  },
+  get playerId() { return S.reseau.moi; },
+  get playerCount() { return S.reseau.joueurs.length; },
+  get players() { return S.reseau.joueurs.map((j) => ({ id: j.id, hote: !!j.hote })); },
+  get settings() { return S.reseau.reglages; },
+  // Étoile : l'hôte envoie à tous ses invités ; un invité envoie à l'hôte.
+  send(type, donnees) { envoyerJeu(type, donnees); },
+  broadcast(type, donnees) { envoyerJeu(type, donnees); },
+  onReceive(callback) { S.reseau.listener = typeof callback === 'function' ? callback : null; },
+  onRoster(callback) { S.reseau.rosterListener = typeof callback === 'function' ? callback : null; },
+  endGame(resultats) {
+    if (S.phase !== 'jeu') return;
+    if (S.reseau.host) {
+      let copie = null;
+      try { copie = resultats == null ? null : JSON.parse(JSON.stringify(resultats)); } catch (e) { copie = null; }
+      diffuserControle({ type: 'FIN', resultats: copie });
+      terminerPartieLocale(copie);
+    } else {
+      api.returnToLobby();        // un invité ne termine pas la partie : il la quitte
+    }
+  },
+  returnToLobby() {
+    if (S.phase !== 'jeu' && S.phase !== 'resultats') return;
+    envoyerControle({ type: 'RETOUR' });   // l'hôte prévient tout le monde, l'invité prévient l'hôte
+    retourSalonLocal();
+  }
+};
+window.ArenaNet = api;
+
+function configPeer() { return { config: CONFIG_STUN, debug: 0 }; }
+function nouveauCode() {
+  const a = new Uint8Array(4);
+  crypto.getRandomValues(a);
+  return Array.from(a, (v) => String.fromCharCode(65 + (v % 26))).join('');
+}
+function cleDe(conn, secours) { return conn.peer || secours; }
+
+/* ─────────────── Mise à jour de l'interface du salon ─────────────── */
+function majLobby() {
+  const r = S.reseau, jeu = S.jeu;
+  if (!jeu || !r.peer || !r.host && !r.lienHote) return;
+  if (r.solo) return;
+  $('lobbyNomJeu').textContent = jeu.nom;
+  $('codeSalon').textContent = r.code || '----';
+  const max = clamp(Number(r.reglages.maxPlayers) || 2, 2, MAX_JOUEURS);
+  const liste = (r.joueurs || []).slice().sort((a, b) => a.id - b.id);
+  let html = '';
+  liste.forEach((j) => {
+    let ping = '';
+    if (r.host && j.id !== 0) r.liens.forEach((l) => { if (l.joueur === j.id && l.ping != null) ping = Math.round(l.ping) + ' ms'; });
+    if (!r.host && j.id === 0 && r.pingHote != null) ping = Math.round(r.pingHote) + ' ms';
+    const moi = j.id === r.moi;
+    html += `<li class="joueur${moi ? ' moi' : ''}"><span class="pastille" style="background:${PALETTE[(j.id + 12) % PALETTE.length]}"></span>`
+      + `<span class="nom">${j.id === 0 ? 'Hôte' : 'Invité ' + j.id}${moi ? ' <em>vous</em>' : ''}</span><span class="ping">${ping}</span></li>`;
+  });
+  for (let k = liste.length; k < max; k++) html += '<li class="joueur libre"><span class="pastille"></span><span class="nom">Place libre</span></li>';
+  $('listeJoueurs').innerHTML = html;
+  $('compteurJoueurs').textContent = liste.length + ' / ' + max;
+  const reco = S.mesure && S.mesure.reco ? S.mesure.reco.n : null;
+  $('infoCapacite').innerHTML = 'Limite de ce salon : <b>' + max + ' joueur' + (max > 1 ? 's' : '') + '</b>'
+    + (reco != null ? ' · Capacité conseillée par votre test : <b>' + reco + ' joueur' + (reco > 1 ? 's' : '') + '</b>' : '');
+  $('panneauHote').classList.toggle('hidden', !r.host);
+  $('panneauInvite').classList.toggle('hidden', r.host);
+  if (!r.host) { $('notePartage').textContent = 'Vous êtes invité : la partie se lancera automatiquement quand l’hôte cliquera sur « Lancer la partie ».'; return; }
+  $('notePartage').innerHTML = 'Chaque invité doit avoir importé <b>le même fichier .js</b>. Vous pouvez l’exporter depuis la fiche du jeu et le lui envoyer.';
+
+  const miniJeu = Math.max(1, jeu.joueursMin);
+  const manque = Math.max(0, miniJeu - liste.length);
+  $('btnLancer').disabled = manque > 0;
+  $('aideLancement').textContent = manque > 0
+    ? 'Encore ' + manque + ' joueur' + (manque > 1 ? 's' : '') + ' pour atteindre le minimum demandé par le jeu (' + miniJeu + ').'
+    : (liste.length === 1 ? 'Vous êtes seul pour l’instant : la partie se lancera avec les robots ou la cible prévus par le jeu. Vous pouvez aussi attendre des invités.' : 'La partie démarrera sur tous les appareils connectés. Le salon reste ouvert au retour.');
+
+  // Capacité : ne jamais descendre sous le nombre de joueurs connectés ni sous le minimum du jeu.
+  const plancher = Math.min(jeu.joueursMax, Math.max(2, liste.length, jeu.joueursMin));
+  $('valeurCapacite').textContent = max;
+  $('btnCapMoins').disabled = max <= plancher;
+  $('btnCapPlus').disabled = max >= jeu.joueursMax;
+  $('recoRappel').textContent = reco != null
+    ? 'Conseillée : ' + reco + ' joueur' + (reco > 1 ? 's' : '') + '. Au-delà, une confirmation vous est demandée.'
+    : 'Capacité conseillée inconnue (test non effectué).';
+  const alerte = $('alerteCapacite');
+  const depasse = reco != null && max > reco;
+  alerte.hidden = !depasse;
+  alerte.textContent = depasse ? 'Vous avez accepté plus de joueurs que la capacité conseillée (' + reco + '). Votre débit montant est partagé : ralentissements possibles.' : '';
+}
+
+/* ─────────────── Mises à jour de l'état / du roster ─────────────── */
+function majRosterInterne() {
+  const r = S.reseau;
+  r.joueurs = [{ id: 0, hote: true }].concat(Array.from(r.liens.values()).sort((a, b) => a.joueur - b.joueur).map((l) => ({ id: l.joueur, hote: false })));
+}
+function diffuserJoueurs() {
+  const r = S.reseau;
+  if (!r.host) return;
+  majRosterInterne();
+  diffuserControle({ type: 'JOUEURS', joueurs: r.joueurs.map((j) => ({ id: j.id, hote: j.hote })) });
+}
+function idLibre() {
+  const pris = new Set(Array.from(S.reseau.liens.values(), (l) => l.joueur));
+  let id = 1;
+  while (pris.has(id)) id++;
+  return id;
+}
+function notifierRosterJeu() {
+  const r = S.reseau;
+  if (S.phase === 'jeu' && typeof r.rosterListener === 'function') {
+    try { r.rosterListener(r.joueurs.map((j) => ({ id: j.id, hote: j.hote }))); } catch (e) { console.error('Erreur du jeu (roster) :', e); }
+  }
+}
+function diffuserControle(message) {
+  const r = S.reseau;
+  if (r.solo) return;
+  if (r.host) r.liens.forEach((l) => { if (l.conn.open) { try { l.conn.send(message); } catch (e) { /* lien en cours de fermeture */ } } });
+  else if (r.lienHote && r.lienHote.open) { try { r.lienHote.send(message); } catch (e) { /* idem */ } }
+}
+function envoyerJeu(type, donnees) {
+  if (typeof type !== 'string' || !type) return;
+  const r = S.reseau;
+  if (r.solo) return;
+  const message = { t: type, d: donnees, de: r.moi };
+  if (r.host) r.liens.forEach((l) => { if (l.conn.open) { try { l.conn.send(message); } catch (e) { /* ignore */ } } });
+  else if (r.lienHote && r.lienHote.open) { try { r.lienHote.send(message); } catch (e) { /* ignore */ } }
+}
+
+/* ─────────────── Présence : PING toutes les 2 s (Safari iOS / Chrome Android) ─────────────── */
+function demarrerMinuterie() {
+  const r = S.reseau;
+  if (r.minuterie) clearInterval(r.minuterie);
+  r.minuterie = setInterval(() => {
+    if (S.reseau !== r || r.solo) return;
+    const ts = Date.now();
+    if (r.host) r.liens.forEach((l) => { if (l.conn.open) { try { l.conn.send({ type: 'PING', ts }); } catch (e) { /* ignore */ } } });
+    else if (r.lienHote && r.lienHote.open) { try { r.lienHote.send({ type: 'PING', ts }); } catch (e) { /* ignore */ } }
+  }, 2000);
+}
+
+function reinitialiserReseau() {
+  const r = S.reseau;
+  if (r.minuterie) clearInterval(r.minuterie);
+  if (r.minuteurAttente) clearTimeout(r.minuteurAttente);
+  S.reseau = reseauVide();               // on détache d'abord : les anciens gestionnaires deviennent inactifs
+  S.connexionEnCours = false;
+  r.liens.forEach((l) => { try { l.conn.close(); } catch (e) { /* ignore */ } });
+  try { if (r.lienHote) r.lienHote.close(); } catch (e) { /* ignore */ }
+  try { if (r.peer) r.peer.destroy(); } catch (e) { /* ignore */ }
+  majBadge();
+}
+
+/* ─────────────── Hôte : création du salon ─────────────── */
+function effacerErreurConnexion() {
+  S.erreurConnexion = '';
+  const e = $('erreurConnexion'); e.hidden = true; e.textContent = '';
+}
+
+function creerSalon(nombreMax) {
+  if (!S.jeu || S.phase !== 'prepa' || S.connexionEnCours) return;
+  if (!window.Peer) { collecterErreur('PeerJS n’est pas chargé. Vérifiez votre connexion puis rechargez la page.'); return; }
+  S.connexionEnCours = true; effacerErreurConnexion();
+  rendreControlesPrepa(); majBoutonsPrepa();
+  tenterSalon(nombreMax, 0);
+}
+
+function tenterSalon(nombreMax, essai) {
+  if (!window.Peer) { collecterErreur('PeerJS n’est pas chargé. Rechargez la page.'); return; }
+  const code = nouveauCode();
+  let peer;
+  try { peer = new Peer('arena-hub-' + code, configPeer()); }
+  catch (e) { collecterErreur('WebRTC n’est pas disponible dans ce navigateur.'); return; }
+
+  const r = reseauVide();
+  r.code = code; r.host = true; r.moi = 0;
+  r.reglages = { maxPlayers: clamp(Math.round(Number(nombreMax) || 2), 2, MAX_JOUEURS) };
+  r.joueurs = [{ id: 0, hote: true }];
+  r.peer = peer;
+  S.reseau = r;
+  let ouvert = false;
+
+  peer.on('open', () => {
+    if (S.reseau.peer !== peer) return;
+    ouvert = true;
+    S.connexionEnCours = false;
+    S.phase = 'salon';
+    demarrerMinuterie();
+    afficherVue('lobby'); majLobby();
+  });
+  peer.on('connection', (conn) => {
+    if (S.reseau.peer !== peer) { try { conn.close(); } catch (e) { /* ignore */ } return; }
+    accueillir(conn);
+  });
+  peer.on('disconnected', () => {
+    if (S.reseau.peer !== peer) return;
+    setTimeout(() => {
+      if (S.reseau.peer === peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignore */ } }
+    }, 1800);
+  });
+  peer.on('error', (err) => {
+    if (S.reseau.peer !== peer) return;
+    if (ouvert) { console.warn('PeerJS (salon) :', err && err.type); return; }   // le canal de données continue de fonctionner
+    if (err && err.type === 'unavailable-id' && essai < 4) {
+      try { peer.destroy(); } catch (e) { /* ignore */ }
+      S.reseau = reseauVide();
+      tenterSalon(nombreMax, essai + 1);
+      return;
+    }
+    let msg = 'Impossible de créer le salon. Vérifiez votre connexion puis réessayez.';
+    if (err && (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed')) msg = 'Le serveur de liaison PeerJS ne répond pas. Vérifiez votre connexion puis réessayez.';
+    else if (err && err.type === 'browser-incompatible') msg = 'Ce navigateur ne prend pas en charge WebRTC : le salon est impossible.';
+    reinitialiserReseau();
+    collecterErreur(msg);
+  });
+  r.minuteurAttente = setTimeout(() => {
+    if (S.reseau.peer !== peer || ouvert) return;
+    reinitialiserReseau();
+    collecterErreur('Le serveur de liaison PeerJS ne répond pas (délai dépassé). Vérifiez votre connexion puis réessayez.');
+  }, 13000);
+}
+
+// Connexion entrante côté hôte : on attend HELLO, on vérifie la version du jeu,
+// la phase et la capacité, puis on attribue une place.
+function accueillir(conn) {
+  let entree = null, rejete = false;
+  const repondreRejet = (motif, extra) => {
+    if (rejete) return;
+    rejete = true;
+    try { conn.send(Object.assign({ type: 'REJET', motif }, extra || {})); } catch (e) { /* ignore */ }
+    setTimeout(() => { try { conn.close(); } catch (e) { /* ignore */ } }, 450);
+  };
+  conn.on('data', (m) => {
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'HELLO') {
+      if (entree || rejete) return;
+      const s = S.reseau;
+      if (!s.peer || !s.host) { repondreRejet('ferme'); return; }
+      const meta = conn.metadata || {};
+      if (m.jeu !== S.jeu.sig || (meta.jeu && meta.jeu !== S.jeu.sig)) { repondreRejet('version', { jeu: S.jeu.nom }); return; }
+      if (S.phase !== 'salon') { repondreRejet('partie'); return; }
+      if (s.liens.size + 2 > s.reglages.maxPlayers) { repondreRejet('complet', { max: s.reglages.maxPlayers }); return; }
+      const cle = cleDe(conn, 'invite-' + Date.now() + '-' + Math.random());
+      if (s.liens.has(cle)) { repondreRejet('doublon'); return; }
+      entree = { conn, joueur: idLibre(), ping: null };
+      s.liens.set(cle, entree);
+      majRosterInterne();
+      try { conn.send({ type: 'BIENVENUE', joueur: entree.joueur, joueurs: s.joueurs, reglages: s.reglages, jeu: S.jeu.nom }); } catch (e) { /* ignore */ }
+      diffuserJoueurs();
+      if (S.phase === 'salon') majLobby();
+      return;
+    }
+    if (entree) traiterMessage(conn, m, entree.joueur);
+  });
+  conn.on('close', () => {
+    if (!entree) return;
+    const s = S.reseau;
+    let cle = null;
+    s.liens.forEach((l, k) => { if (l.conn === conn) cle = k; });
+    if (cle === null) return;
+    s.liens.delete(cle);
+    if (!s.peer) return;
+    majRosterInterne();
+    diffuserJoueurs();
+    notifierRosterJeu();
+    if (S.phase === 'salon') majLobby();
+  });
+  conn.on('error', () => { try { conn.close(); } catch (e) { /* ignore */ } });
+}
+
+/* ─────────────── Invité : rejoindre un salon ─────────────── */
+function rejoindreSalon(code) {
+  const jeu = S.jeu;
+  if (!jeu || S.phase !== 'prepa' || S.connexionEnCours) return;
+  if (!window.Peer) { collecterErreur('PeerJS n’est pas chargé. Vérifiez votre connexion puis rechargez la page.'); return; }
+  S.connexionEnCours = true; effacerErreurConnexion();
+  majBoutonsPrepa(); rendreControlesPrepa();
+
+  let peer;
+  try { peer = new Peer(undefined, configPeer()); }
+  catch (e) { collecterErreur('WebRTC n’est pas disponible dans ce navigateur.'); return; }
+
+  const r = reseauVide();
+  r.code = code; r.host = false; r.peer = peer; r.cible = 'arena-hub-' + code;
+  S.reseau = r;
+
+  function echecInvite(msg) {
+    if (S.reseau.peer !== peer) return;
+    reinitialiserReseau();
+    collecterErreur(msg);
+  }
+
+  peer.on('open', () => {
+    if (S.reseau.peer !== peer) return;
+    let conn;
+    try { conn = peer.connect('arena-hub-' + code, { reliable: true, serialization: 'json', metadata: { jeu: jeu.sig, nom: jeu.nom } }); }
+    catch (e) { echecInvite('Connexion impossible avec ce salon.'); return; }
+    configurerLienHote(conn, peer);
+  });
+  peer.on('error', (err) => {
+    if (S.reseau.peer !== peer) return;
+    if (S.phase !== 'prepa' || !S.connexionEnCours) { console.warn('PeerJS (invité) :', err && err.type); return; }
+    let msg = 'Connexion impossible. Vérifiez le code et votre connexion.';
+    if (err && err.type === 'peer-unavailable') msg = 'Salon introuvable : vérifiez le code et assurez-vous que l’hôte a bien créé le salon.';
+    else if (err && err.type === 'network') msg = 'Le serveur de liaison PeerJS ne répond pas. Vérifiez votre connexion puis réessayez.';
+    echecInvite(msg);
+  });
+  peer.on('disconnected', () => {
+    if (S.reseau.peer !== peer) return;
+    setTimeout(() => {
+      if (S.reseau.peer === peer && peer.disconnected && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignore */ } }
+    }, 1800);
+  });
+  r.minuteurAttente = setTimeout(() => {
+    if (S.reseau.peer !== peer || S.phase !== 'prepa' || !S.connexionEnCours) return;
+    echecInvite('L’hôte ne répond pas (délai dépassé). Vérifiez le code, puis réessayez.');
+  }, 15000);
+}
+
+function configurerLienHote(conn, peer) {
+  const r = S.reseau;
+  if (S.reseau.peer !== peer) { try { conn.close(); } catch (e) { /* ignore */ } return; }
+  r.lienHote = conn;
+  const bonjour = () => { try { if (conn.open) conn.send({ type: 'HELLO', jeu: S.jeu.sig }); } catch (e) { /* ignore */ } };
+  conn.on('open', bonjour);
+  if (conn.open) bonjour();
+  conn.on('data', (m) => {
+    if (S.reseau !== r || r.lienHote !== conn) return;
+    traiterMessage(conn, m, 0);
+  });
+  conn.on('close', () => {
+    if (S.reseau !== r || r.lienHote !== conn) return;
+    const etaitEnJeu = S.phase === 'jeu' || S.phase === 'resultats';
+    const refus = r.refus;
+    if (r.minuteurAttente) clearTimeout(r.minuteurAttente);
+    detruireJeuLocal();
+    reinitialiserReseau();
+    S.phase = 'prepa';
+    if (S.jeu) { afficherVue('salon'); rendrePrepa(); }
+    if (refus) collecterErreur(refus);
+    else toast(etaitEnJeu ? 'L’hôte a fermé le salon.' : 'Connexion au salon interrompue.');
+    if (S.jeu) assurerTest(S.jeu);
+  });
+  conn.on('error', () => { try { conn.close(); } catch (e) { /* ignore */ } });
+}
+
+/* ─────────────── Routage des messages ─────────────── */
+function traiterMessage(conn, m, deId) {
+  if (!m || typeof m !== 'object') return;
+  const r = S.reseau;
+
+  if (m.type === 'PING') { try { conn.send({ type: 'PONG', ts: m.ts }); } catch (e) { /* ignore */ } return; }
+  if (m.type === 'PONG') {
+    const ping = Math.max(0, Date.now() - (Number(m.ts) || Date.now()));
+    if (r.host) {
+      r.liens.forEach((l) => { if (l.conn === conn) l.ping = ping; });
+    } else if (conn === r.lienHote) {
+      r.pingHote = ping;
+    }
+    if (S.phase === 'salon' && !$('dlgCapacite').open) majLobby();
+    return;
+  }
+
+  if (r.host) {
+    if (m.type === 'RETOUR') {
+      if (S.phase === 'jeu' || S.phase === 'resultats') { diffuserControle({ type: 'RETOUR' }); retourSalonLocal(); }
+      return;
+    }
+    if (typeof m.t === 'string' && S.phase === 'jeu' && typeof r.listener === 'function') {
+      try { r.listener(m.t, m.d, deId); } catch (e) { console.error('Erreur du jeu :', e); }
+    }
+    return;
+  }
+
+  // ── Invité : uniquement les messages de l'hôte ──
+  switch (m.type) {
+    case 'REJET': {
+      const motif = m.motif === 'complet' ? 'Salon complet : ' + (m.max || '?') + ' joueurs maximum.'
+        : m.motif === 'version' ? 'L’hôte utilise une autre version du jeu' + (m.jeu ? ' (« ' + m.jeu + ' »)' : '') + '. Demandez-lui le même fichier .js.'
+        : m.motif === 'partie' ? 'Une partie est déjà en cours dans ce salon. Réessayez à la fin de la manche.'
+        : m.motif === 'ferme' ? 'Ce salon n’accepte plus de joueurs.'
+        : 'Connexion refusée par l’hôte.';
+      r.refus = motif;
+      if (r.minuteurAttente) clearTimeout(r.minuteurAttente);
+      try { conn.close(); } catch (e) { /* ignore */ }
+      return;
+    }
+    case 'BIENVENUE': {
+      if (r.host || r.lienHote !== conn) return;
+      r.moi = Number(m.joueur) || 1;
+      r.joueurs = Array.isArray(m.joueurs) ? m.joueurs.map((j) => ({ id: Number(j.id) || 0, hote: !!j.hote })) : [{ id: 0, hote: true }, { id: r.moi, hote: false }];
+      r.reglages = (m.reglages && typeof m.reglages === 'object') ? m.reglages : { maxPlayers: 2 };
+      r.refus = '';
+      if (r.minuteurAttente) clearTimeout(r.minuteurAttente);
+      S.connexionEnCours = false;
+      S.phase = 'salon';
+      demarrerMinuterie();
+      afficherVue('lobby'); majLobby();
+      return;
+    }
+    case 'JOUEURS': {
+      if (!Array.isArray(m.joueurs)) return;
+      r.joueurs = m.joueurs.map((j) => ({ id: Number(j.id) || 0, hote: !!j.hote }));
+      if (S.phase === 'salon') majLobby();
+      notifierRosterJeu();
+      return;
+    }
+    case 'REGLAGES': {
+      if (m.reglages && typeof m.reglages === 'object') r.reglages = m.reglages;
+      if (S.phase === 'salon') majLobby();
+      return;
+    }
+    case 'DEMARRER': {
+      if (r.host || S.phase !== 'salon') return;
+      if (m.reglages) r.reglages = m.reglages;
+      demarrerJeuLocal();
+      return;
+    }
+    case 'FIN': {
+      if (S.phase === 'jeu') terminerPartieLocale(m.resultats == null ? null : m.resultats);
+      return;
+    }
+    case 'RETOUR': {
+      if (S.phase === 'jeu' || S.phase === 'resultats') retourSalonLocal();
+      return;
+    }
+  }
+  if (typeof m.t === 'string' && S.phase === 'jeu' && typeof r.listener === 'function') {
+    try { r.listener(m.t, m.d, 0); } catch (e) { console.error('Erreur du jeu :', e); }
+  }
+}
+
+/* ─────────────── Cycle de vie d'une partie ─────────────── */
+function detruireJeuLocal() {
+  if (jeuMonte) {
+    const plugin = S.jeu && S.jeu.plugin;
+    try { if (plugin && typeof plugin.destroy === 'function') plugin.destroy(); } catch (e) { console.error('Erreur dans destroy() :', e); }
+    jeuMonte = false;
+  }
+  if (S.reseau) { S.reseau.listener = null; S.reseau.rosterListener = null; }
+  const zone = $('gameContainer');
+  if (zone) zone.replaceChildren();
+  const vue = $('vueJeu');
+  if (vue) { vue.classList.remove('actif'); vue.setAttribute('aria-hidden', 'true'); }
+}
+
+function erreurJeu(e) {
+  const zone = $('gameContainer');
+  zone.replaceChildren();
+  const div = document.createElement('div');
+  div.className = 'erreur-jeu';
+  const b = document.createElement('b'); b.textContent = 'Le jeu n’a pas pu démarrer.';
+  const span = document.createElement('span'); span.textContent = String((e && e.message) || e);
+  const small = document.createElement('small'); small.textContent = 'Vérifiez le code du jeu, supprimez-le puis réimportez-le si besoin. Le bouton en haut à droite permet de revenir au salon.';
+  div.append(b, span, small); zone.appendChild(div);
+  if (S.reseau.host && !S.reseau.solo) diffuserControle({ type: 'RETOUR' });   // les invités ne restent pas bloqués
+}
+
+// La date de dernière partie sert au tri de la bibliothèque (« les plus récents »).
+function marquerJoue(jeu) {
+  if (!jeu) return;
+  jeu.joue = Date.now();
+  sauvegarder();
+}
+
+function demarrerJeuLocal() {
+  const jeu = S.jeu;
+  if (!jeu || !jeu.plugin) return;
+  marquerJoue(jeu);
+  detruireJeuLocal();
+  S.phase = 'jeu';
+  S.reseau.listener = null;                 // le jeu les redéfinira dans init()
+  S.reseau.rosterListener = null;
+  $('btnRetourJeu').textContent = S.reseau.solo ? '← Quitter la partie' : '← Retour au salon';
+  $('gameContainer').replaceChildren();
+  afficherVue('jeu');
+  jeuMonte = true;
+  try { jeu.plugin.init($('gameContainer'), api); }
+  catch (e) { console.error('Erreur au démarrage du jeu :', e); erreurJeu(e); }
+}
+
+function afficherResultats(resultats) {
+  const zone = $('resultatsListe');
+  let lignes = '';
+  if (resultats && typeof resultats === 'object' && !Array.isArray(resultats)) {
+    const cles = Object.keys(resultats);
+    if (cles.length) cles.forEach((k) => { lignes += '<div class="res-ligne"><span>' + esc(k) + '</span><b>' + esc(String(resultats[k])) + '</b></div>'; });
+    else lignes = '<div class="res-ligne"><span>Partie terminée.</span></div>';
+  } else if (Array.isArray(resultats) && resultats.length) {
+    resultats.forEach((r) => { lignes += '<div class="res-ligne"><span>' + esc(String(r)) + '</span></div>'; });
+  } else {
+    lignes = '<div class="res-ligne"><span>' + esc(resultats == null ? 'Partie terminée.' : String(resultats)) + '</span></div>';
+  }
+  zone.innerHTML = lignes;
+  const dlg = $('dlgResultats');
+  if (!dlg.open) dlg.showModal();
+}
+
+// Fin de partie décidée par l'hôte (ou par le moteur local en solo).
+function terminerPartieLocale(resultats) {
+  if (S.phase !== 'jeu') return;
+  detruireJeuLocal();
+  S.phase = 'resultats';
+  if (S.reseau.solo) {
+    afficherVue('salon');
+    if (S.jeu) rendrePrepa();
+  } else {
+    afficherVue('lobby');
+    majLobby();
+  }
+  afficherResultats(resultats);
+}
+
+// Ferme le tableau des scores sans déclencher le retour automatique (évite tout double appel).
+function fermerResultats() {
+  const dlg = $('dlgResultats');
+  if (!dlg.open) return;
+  retourEnCours = true;
+  try { dlg.close(); } finally { retourEnCours = false; }
+}
+
+// Retour au salon sans fermer la pièce (ou retour à la préparation en solo).
+function retourSalonLocal() {
+  if (S.phase !== 'jeu' && S.phase !== 'resultats') return;
+  detruireJeuLocal();
+  fermerResultats();                       // si l'hôte revient au salon, le tableau se ferme aussi chez l'invité
+  const dlgCap = $('dlgCapacite'); if (dlgCap.open) dlgCap.close();
+  const r = S.reseau;
+  if (r.solo) {
+    reinitialiserReseau();
+    S.phase = 'prepa';
+    if (S.jeu) { afficherVue('salon'); rendrePrepa(); assurerTest(S.jeu); }
+    else { S.phase = 'accueil'; afficherVue('jeux'); }
+    return;
+  }
+  if (!r.peer) {
+    S.phase = 'accueil'; S.jeu = null; S.mesure = null;
+    afficherVue('jeux'); rendreGrille();
+    return;
+  }
+  S.phase = 'salon';
+  afficherVue('lobby'); majLobby();
+}
+
+// Démarre le test de connexion s'il n'y a pas déjà un résultat valable pour ce jeu.
+function assurerTest(jeu) {
+  if (!jeu || S.phase !== 'prepa' || jeu.joueursMax < 2) return;   // inutile pour un jeu strictement solo
+  if (S.mesure && S.mesure.etat === 'ok' && S.mesure.jeuSig === jeu.sig) {
+    if (!S.capaciteAcceptee) S.capaciteAcceptee = S.mesure.reco.n;
+    if (jeu.joueursMax >= 2 && S.maxSouhaite == null) {
+      S.maxSouhaite = clamp(S.mesure.reco.n, Math.max(2, Math.min(jeu.joueursMin, jeu.joueursMax)), jeu.joueursMax);
+    }
+    rendreTest(); rendreControlesPrepa(); majBoutonsPrepa();
+  } else {
+    S.mesure = null; S.maxSouhaite = null; S.capaciteAcceptee = 0;
+    lancerTest(jeu);
+  }
+}
+
+function lancerPartie() {
+  const r = S.reseau, jeu = S.jeu;
+  if (!r.host || S.phase !== 'salon' || !jeu) return;
+  if (Math.max(1, jeu.joueursMin) - r.joueurs.length > 0) return;
+  r.reglages = { maxPlayers: clamp(Number(r.reglages.maxPlayers) || 2, 2, MAX_JOUEURS) };
+  diffuserControle({ type: 'DEMARRER', reglages: r.reglages });
+  demarrerJeuLocal();
+}
+
+async function changerCapaciteLobby(delta) {
+  const r = S.reseau, jeu = S.jeu;
+  if (!jeu || !r.host || S.phase !== 'salon' || S.connexionEnCours) return;
+  const actuel = clamp(Number(r.reglages.maxPlayers) || 2, 2, jeu.joueursMax);
+  const plancher = Math.min(jeu.joueursMax, Math.max(2, (r.joueurs || []).length, jeu.joueursMin));
+  const cible = clamp(actuel + delta, plancher, jeu.joueursMax);
+  if (cible === actuel) return;
+  const reco = S.mesure && S.mesure.reco ? S.mesure.reco.n : null;
+  if (reco != null && cible > Math.max(reco, S.capaciteAcceptee || 0)) {
+    const ok = await confirmerCapacite(cible, reco, jeu.nom);
+    if (!ok) return;
+    S.capaciteAcceptee = cible;
+  }
+  if (S.reseau !== r || S.phase !== 'salon') return;
+  r.reglages = { maxPlayers: cible };
+  diffuserControle({ type: 'REGLAGES', reglages: r.reglages });
+  majLobby();
+}
+
+function lancerSolo(jeu) {
+  if (!jeu || !jeu.plugin) return;
+  if (S.phase === 'jeu' || S.phase === 'resultats') return;
+  if (S.reseau.peer || S.reseau.lienHote || S.reseau.liens.size) reinitialiserReseau();
+  S.test = null; S.connexionEnCours = false; S.erreurConnexion = '';
+  S.jeu = jeu;
+  if (!S.mesure || S.mesure.jeuSig !== jeu.sig) { S.mesure = null; S.maxSouhaite = null; S.capaciteAcceptee = 0; }
+  S.reseau = reseauVide();
+  S.reseau.host = true; S.reseau.solo = true; S.reseau.moi = 0;
+  S.reseau.joueurs = [{ id: 0, hote: true }];
+  S.reseau.reglages = { maxPlayers: 1 };
+  demarrerJeuLocal();
+}
+
+function quitterSalon() {
+  const r = S.reseau;
+  if (S.phase === 'jeu' || S.phase === 'resultats') return;
+  detruireJeuLocal();
+  reinitialiserReseau();
+  S.phase = 'prepa';
+  if (S.jeu) {
+    afficherVue('salon'); rendrePrepa(); assurerTest(S.jeu);
+  } else { S.phase = 'accueil'; afficherVue('jeux'); rendreGrille(); }
+  toast(r.host ? 'Salon fermé. Vous êtes revenu à la préparation.' : 'Vous avez quitté le salon.');
+}
+
+/* ═══════════════ Branchement de l'interface ═══════════════ */
+$('btnKit').onclick = telechargerKit;
+$('btnKit2').onclick = telechargerKit;
+$('btnKit3').onclick = telechargerKit;
+$('btnCopierKit').onclick = async () => {
+  const ok = await copierTexte(contenuKit());
+  toast(ok ? 'Kit copié : collez-le dans votre IA, elle produira le fichier .js du jeu.' : 'Copie impossible : utilisez le bouton de téléchargement du kit.');
+};
+$('btnNouveauJeu').onclick = () => { S.phase = 'accueil'; afficherVue('importer'); };
+$('btnRetourAccueil1').onclick = retourAccueil;
+$('btnRetourAccueil2').onclick = retourAccueil;
+$('btnVider').onclick = () => {
+  $('champSource').value = ''; $('champNom').value = '';
+  $('erreurImport').hidden = true; $('erreurImport').textContent = '';
+  $('champSource').focus();
+};
+$('formImport').addEventListener('submit', enregistrerImport);
+$('grilleJeux').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-action]');
+  if (!b) return;
+  const action = b.dataset.action, id = b.dataset.id;
+  if (action === 'ajouter') { S.phase = 'accueil'; afficherVue('importer'); return; }
+  const jeu = S.jeux.find((j) => j.id === id);
+  if (!jeu) return;
+  if (action === 'heberger') ouvrirPrepa(jeu);
+  else if (action === 'solo') lancerSolo(jeu);
+  else if (action === 'exporter') {
+    telecharger(slug(jeu.nom) + '.js', jeu.source + '\n', 'text/javascript');
+    toast('Code de « ' + jeu.nom + ' » téléchargé. Envoyez ce même fichier à vos invités.');
+  } else if (action === 'supprimer') supprimerJeu(jeu);
+});
+
+$('btnStudio').onclick = () => {
+  telecharger('arena-p2p-studio.html', SOURCE_STUDIO, 'text/html');
+  toast('Studio téléchargé : cette page autonome contient le moteur, le serveur pair-à-pair et le kit IA. Vos jeux importés restent dans ce navigateur.');
+};
+$('choixRecent').addEventListener('change', (e) => {
+  const id = e.target.value;
+  e.target.value = '';
+  if (!id || S.phase === 'jeu' || S.phase === 'resultats') return;
+  const jeu = S.jeux.find((j) => j.id === id);
+  if (!jeu) return;
+  if (jeu.joueursMax >= 2) ouvrirPrepa(jeu); else lancerSolo(jeu);
+});
+$('btnRefaireTest').onclick = () => {
+  if (!S.jeu || S.phase !== 'prepa' || S.test) return;
+  S.mesure = null; S.maxSouhaite = null; S.capaciteAcceptee = 0;
+  effacerErreurConnexion(); rendreControlesPrepa(); lancerTest(S.jeu);
+};
+$('btnMaxMoins').onclick = () => { changerMaxPrepa(-1); };
+$('btnMaxPlus').onclick = () => { changerMaxPrepa(1); };
+
+$('btnCreerSalon').onclick = async () => {
+  const jeu = S.jeu;
+  if (!jeu || S.phase !== 'prepa' || S.connexionEnCours || S.test) return;
+  if (!S.mesure || S.mesure.etat !== 'ok') return;
+  const reco = S.mesure.reco.n;
+  const cible = clamp(S.maxSouhaite == null ? reco : S.maxSouhaite, 2, jeu.joueursMax);
+  const seuil = Math.max(reco, S.capaciteAcceptee || 0);
+  if (cible > seuil) {
+    const ok = await confirmerCapacite(cible, reco, jeu.nom);
+    if (!ok) return;
+    S.capaciteAcceptee = cible;
+  }
+  if (S.phase !== 'prepa' || S.jeu !== jeu) return;
+  S.maxSouhaite = cible;
+  creerSalon(cible);
+};
+
+$('champCode').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+$('formRejoindre').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = ($('champCode').value || '').trim().toUpperCase();
+  if (S.phase !== 'prepa' || S.connexionEnCours) return;
+  if (!/^[A-Z]{4}$/.test(code)) { collecterErreur('Le code du salon contient exactement 4 lettres (A à Z).'); $('champCode').focus(); return; }
+  effacerErreurConnexion();
+  rejoindreSalon(code);
+});
+$('btnSolo').onclick = () => { if (S.jeu && S.phase === 'prepa' && !S.connexionEnCours) lancerSolo(S.jeu); };
+$('btnCopierCode').onclick = async () => {
+  const ok = await copierTexte(S.reseau.code);
+  toast(ok ? 'Code copié !' : 'Copie impossible : sélectionnez le code à la main pour le copier.');
+};
+$('btnLancer').onclick = lancerPartie;
+$('btnQuitterSalon').onclick = quitterSalon;
+$('btnCapMoins').onclick = () => { changerCapaciteLobby(-1); };
+$('btnCapPlus').onclick = () => { changerCapaciteLobby(1); };
+$('btnRetourJeu').onclick = () => api.returnToLobby();
+$('btnFermerResultats').onclick = () => $('dlgResultats').close();
+$('dlgResultats').addEventListener('close', () => { if (S.phase === 'resultats' && !retourEnCours) api.returnToLobby(); });
+window.addEventListener('beforeunload', () => { try { reinitialiserReseau(); } catch (e) { /* ignore */ } });
+
+/* ─────────────── Démarrage du studio ─────────────── */
+(function initialiserStudio() {
+  window.ArenaNet = api;
+  try { chargerJeux(); } catch (e) { console.error(e); }
+  rendreGrille();
+  afficherVue('jeux');
+  majBadge();
+})();
+</script></body></html>
